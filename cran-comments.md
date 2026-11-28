@@ -1,13 +1,20 @@
 ## R CMD check results
 
-Checked locally on macOS (`aarch64-apple-darwin23`, R 4.6.1):
+Checked locally on macOS (`aarch64-apple-darwin23`, R 4.6.1) and across 5 GitHub Actions platforms (`windows-latest`, `macos-latest`, and `ubuntu-latest` on R `devel`, `release`, and `oldrel-1`):
 
 * `rcmdcheck::rcmdcheck()` (including PDF reference manual and all 5 vignettes): `0 errors | 0 warnings | 0 notes`
-* `rcmdcheck::rcmdcheck(args = c("--as-cran"), env = c("_R_CHECK_CRAN_INCOMING_REMOTE_" = "false", "_R_CHECK_LIMIT_CORES_" = "true"))`: `0 errors | 0 warnings | 0 package notes` (1 local macOS environment-only note regarding legacy `/usr/bin/tidy` HTML Tidy and optional `V8`)
+* `rcmdcheck::rcmdcheck(args = c("--no-manual", "--as-cran"), env = c("_R_CHECK_CRAN_INCOMING_REMOTE_" = "true", "_R_CHECK_LIMIT_CORES_" = "true"))`: `0 errors | 0 warnings | 1 note` (`New submission`)
+* `urlchecker::url_check()`: `0 issues` (all 11 URLs verified cleanly)
 * `spelling::spell_check_package()`: `0 misspellings`
-* `covr::percent_coverage(covr::package_coverage())`: `93.92%`
-* `devtools::test()`: 1,146 assertions across 14 test files pass with `0 failures | 0 warnings | 0 skips`
-* Source tarball: `specshiny_0.5.0.tar.gz` (256.7 KB / 0.251 MB)
+* `covr::percent_coverage(covr::package_coverage())`: `93.66%`
+* `devtools::test()`: 1,145 assertions across 14 test files pass with `0 failures | 0 warnings | 0 skips`
+
+## Release summary (0.6.0)
+
+* Polished package `Title:` (`Neuro-Symbolic Specification Engine for Dynamic 'Shiny' Apps`) and `inst/CITATION` for CRAN submission.
+* Added package hex logo (`man/figures/logo.png`), favicons (`pkgdown/favicon/`, ignored via `.Rbuildignore`), live CI/pkgdown/MIT badges, and Quantitative Research Suite cross-links in `README.md`.
+* Updated `.github/workflows/pkgdown.yaml` to install TinyTeX and build both `docs/specshiny-manual.pdf` and `docs/specshiny-guide.pdf` in CI.
+* Zero new dependencies added. All offline tests, examples, and 5 vignettes run without network access, respect `<= 2` CPU cores, write strictly to `tempdir()` with full cleanup, and preserve global `.Random.seed`, `RNGkind()`, options, and session template registry state.
 
 ## Release summary (0.5.2)
 

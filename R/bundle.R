@@ -83,7 +83,7 @@ export_spec_bundle <- function(spec,
 
   pkg_ver <- tryCatch(
     as.character(utils::packageVersion("specshiny")),
-    error = function(e) "0.5.2"
+    error = function(e) "0.6.0"
   )
 
   manifest <- list(

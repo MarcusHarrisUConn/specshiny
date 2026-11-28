@@ -29,12 +29,18 @@ jobs:
       - uses: r-lib/actions/setup-r@v2
         with:
           use-public-rspm: true
+      - uses: r-lib/actions/setup-tinytex@v2
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::pkgdown, local::.
+          extra-packages: any::pkgdown, any::rmarkdown, any::tinytex, local::.
           needs: website
-      - name: Build pkgdown site
-        run: pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
+      - name: Build pkgdown site and PDFs
+        run: |
+          pkgdown::build_site_github_pages(new_process = FALSE, install = FALSE)
+          status <- system2("R", c("CMD", "Rd2pdf", "--force", "--no-preview", "-o", "docs/specshiny-manual.pdf", "."))
+          if (!identical(status, 0L) || !file.exists("docs/specshiny-manual.pdf")) stop("Failed to build docs/specshiny-manual.pdf")
+          rmarkdown::render("inst/guides/specshiny-guide.Rmd", output_format = "pdf_document", output_file = "specshiny-guide.pdf", output_dir = "docs", intermediates_dir = tempdir())
+          if (!file.exists("docs/specshiny-guide.pdf")) stop("Failed to build docs/specshiny-guide.pdf")
         shell: Rscript {0}
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,6 +1,6 @@
 bibentry(
   bibtype  = "Manual",
-  title    = "specshiny: Neuro-Symbolic Specification Engine for Dynamic 'Shiny' UIs",
+  title    = "specshiny: Neuro-Symbolic Specification Engine for Dynamic 'Shiny' Apps",
   author   = person("Marcus", "Harris", email = "marcus.harris.uconn@gmail.com"),
   year     = "2026",
   note     = paste("R package version", meta$Version),

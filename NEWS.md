@@ -1,3 +1,9 @@
+# specshiny 0.6.0
+
+* Added package hex logo (`man/figures/logo.png`), live GitHub Actions CI/pkgdown/MIT badges, and Quantitative Research Suite cross-links to `README.md`.
+* Updated `.github/workflows/pkgdown.yaml` to install TinyTeX and build both `docs/specshiny-manual.pdf` and `docs/specshiny-guide.pdf` directly in CI so live documentation PDF links never 404.
+* Polished package `Title:` in `DESCRIPTION` and `inst/CITATION` for CRAN submission (`Neuro-Symbolic Specification Engine for Dynamic 'Shiny' Apps`) and refreshed `cran-comments.md` with full 5-platform CI and `urlchecker` verification.
+
 # specshiny 0.5.2
 
 * Fixed two Windows-specific edge cases: detected dangling Windows symlinks where `file.exists()` returns `TRUE` (failing closed with `specshiny_security_error` before the overwrite check in `export_spec_bundle()`), and switched `run_spec_preview_sim()` wall-clock budgeting to high-resolution `Sys.time()` / `difftime()` so sub-15ms time caps trigger reliably on Windows.

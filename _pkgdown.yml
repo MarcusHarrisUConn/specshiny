@@ -10,7 +10,7 @@ template:
     heading_font: {google: "Source Serif 4"}
 
 home:
-  title: "specshiny: Neuro-Symbolic Specification Engine for Dynamic Shiny UIs"
+  title: "specshiny: Neuro-Symbolic Specification Engine for Dynamic Shiny Apps"
   description: >
     Compile natural language into strictly schema-validated statistical
     specifications, dynamically synthesize minimal bslib/Shiny UIs with

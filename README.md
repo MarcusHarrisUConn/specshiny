@@ -1,4 +1,10 @@
-# specshiny
+# specshiny <a href="https://marcusharrisphd.com/specshiny/"><img src="man/figures/logo.png" align="right" height="139" alt="specshiny hex logo" /></a>
+
+<!-- badges: start -->
+[![R-CMD-check](https://github.com/MarcusHarrisUConn/specshiny/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/MarcusHarrisUConn/specshiny/actions/workflows/R-CMD-check.yaml)
+[![pkgdown](https://github.com/MarcusHarrisUConn/specshiny/actions/workflows/pkgdown.yaml/badge.svg)](https://github.com/MarcusHarrisUConn/specshiny/actions/workflows/pkgdown.yaml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-264653.svg)](https://marcusharrisphd.com/specshiny/LICENSE-text.html)
+<!-- badges: end -->
 
 > **Break the flexibility-vs.-accessibility trade-off in statistical Shiny apps:** compile natural language into schema-validated specifications that dynamically synthesize clean `bslib` Shiny UIs, undo/redo history, and deterministic AST-verified R code.
 
@@ -97,6 +103,19 @@ run_specshiny_demo()
 - `vignette("ir-schema-and-safety", package = "specshiny")` — Closed IR allowlists, schema migration, static AST verification, Quarto/LaTeX/XSS defenses, and SHA-256 study bundles.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Formal IR specification, validation guardrails, and design invariants.
 - [SECURITY.md](SECURITY.md) — Threat model, adversarial red-team audit findings, and static AST verification guarantees.
+
+## Quantitative Research Suite
+
+`specshiny` is part of an interoperable suite of CRAN-grade R packages for reproducible quantitative and LLM-assisted research workflows:
+
+| Package | Focus | Documentation |
+| :--- | :--- | :--- |
+| **`specshiny`** | Neuro-symbolic specification IR, dynamic `bslib`/Shiny UI synthesis, and AST-verified R/Quarto compilation | [marcusharrisphd.com/specshiny](https://marcusharrisphd.com/specshiny/) |
+| `airgapllm` | Privacy-preserving local LLM extraction, PII vaulting, k-anonymity, and IRB compliance packets | [marcusharrisphd.com/airgapllm](https://marcusharrisphd.com/airgapllm/) |
+| `llmmetric` | Psychometric reliability, validity, and prediction-powered inference (PPI) for LLM-annotated data | [marcusharrisphd.com/llmmetric](https://marcusharrisphd.com/llmmetric/) |
+| `statci` | Static statistical code linting, estimator/SBC calibration, sensitivity, and manuscript auditing | [marcusharrisphd.com/statci](https://marcusharrisphd.com/statci/) |
+| `slurmpilot` | Reproducible Slurm HPC simulation grids, resource telemetry, checkpointing, and live dashboards | [marcusharrisphd.com/slurmpilot](https://marcusharrisphd.com/slurmpilot/) |
+| `rcapsule` | Cryptographically attested reproducible research capsules, lineage DAGs, and environment snapshots | [marcusharrisphd.com/rcapsule](https://marcusharrisphd.com/rcapsule/) |
 
 ## License
 
