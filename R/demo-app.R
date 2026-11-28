@@ -80,8 +80,8 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
 
   dark_toggle <- if (exists("input_dark_mode", envir = asNamespace("bslib"), inherits = FALSE)) {
     htmltools::tags$div(
-      class = "d-inline-flex align-items-center gap-2 px-2 py-1 rounded border border-light-subtle ms-auto",
-      style = "font-size: 0.85rem; line-height: 1;",
+      class = "d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill ms-auto",
+      style = "font-size: 0.84rem; font-weight: 600; line-height: 1; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.35); color: #ffffff;",
       htmltools::tags$span("Light / Dark"),
       bslib::input_dark_mode(id = "color_mode", mode = "light")
     )
@@ -92,23 +92,59 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
   ui <- bslib::page_sidebar(
     title = htmltools::tags$div(
       class = "d-flex justify-content-between align-items-center w-100 gap-3",
-      htmltools::tags$span("specshiny: Neuro-Symbolic Statistical Study Designer"),
+      htmltools::tags$span(
+        class = "fw-bold d-inline-flex align-items-center gap-2",
+        htmltools::tags$span(
+          class = "badge rounded-pill",
+          style = "background: rgba(255,255,255,0.22); color: #ffffff; font-size: 0.72rem; letter-spacing: 0.04em;",
+          "STUDIO"
+        ),
+        "specshiny: Neuro-Symbolic Statistical Study Designer"
+      ),
       dark_toggle
     ),
     window_title = "specshiny: Neuro-Symbolic Statistical Study Designer",
-    theme = bslib::bs_theme(version = 5, bootswatch = "flatly", primary = "#264653", secondary = "#6e7f8d"),
+    theme = bslib::bs_theme(
+      version = 5,
+      bootswatch = "zephyr",
+      primary = "#0ea5e9",
+      secondary = "#6366f1",
+      success = "#10b981",
+      info = "#06b6d4",
+      warning = "#f59e0b",
+      danger = "#f43f5e"
+    ),
     fillable = FALSE,
     htmltools::tags$head(htmltools::tags$style(htmltools::HTML(paste(
+      "body { background: radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.10), transparent 38%), radial-gradient(circle at 92% 10%, rgba(99, 102, 241, 0.10), transparent 36%), #f3f7fc; }",
+      "[data-bs-theme='dark'] body { background: radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.16), transparent 40%), radial-gradient(circle at 92% 10%, rgba(139, 92, 246, 0.16), transparent 38%), #0c1220; }",
+      ".navbar, .bslib-page-title { background: linear-gradient(120deg, #0f4c75 0%, #0ea5e9 52%, #6366f1 100%) !important; color: #ffffff !important; box-shadow: 0 4px 18px rgba(14, 165, 233, 0.22); border-bottom: none !important; }",
       ".navbar .container-fluid, .bslib-page-title { width: 100%; }",
+      ".bslib-sidebar-layout > .sidebar { background: rgba(255, 255, 255, 0.88); border-right: 1px solid rgba(14, 165, 233, 0.18); }",
+      "[data-bs-theme='dark'] .bslib-sidebar-layout > .sidebar { background: rgba(17, 25, 42, 0.92); border-right: 1px solid rgba(99, 102, 241, 0.28); }",
+      ".card { border-radius: 12px !important; border: 1px solid rgba(14, 165, 233, 0.16) !important; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); overflow: hidden; }",
+      "[data-bs-theme='dark'] .card { background-color: #141e33 !important; border: 1px solid rgba(99, 102, 241, 0.26) !important; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); }",
+      ".card > .card-header { background: linear-gradient(90deg, rgba(14, 165, 233, 0.10), rgba(99, 102, 241, 0.08)); border-bottom: 1px solid rgba(14, 165, 233, 0.15); font-weight: 600; }",
+      "[data-bs-theme='dark'] .card > .card-header { background: linear-gradient(90deg, rgba(14, 165, 233, 0.18), rgba(99, 102, 241, 0.18)); border-bottom: 1px solid rgba(99, 102, 241, 0.25); color: #f1f5f9; }",
+      ".sidebar .card:nth-of-type(1) { border-top: 3px solid #0ea5e9 !important; }",
+      ".sidebar .card:nth-of-type(2) { border-top: 3px solid #10b981 !important; }",
+      ".btn-primary { background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%) !important; border: none !important; color: #ffffff !important; font-weight: 600; box-shadow: 0 3px 10px rgba(14, 165, 233, 0.28); }",
+      ".btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }",
+      ".btn-success { background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%) !important; border: none !important; color: #ffffff !important; font-weight: 600; box-shadow: 0 3px 10px rgba(16, 185, 129, 0.26); }",
+      ".btn-success:hover { filter: brightness(1.06); transform: translateY(-1px); }",
+      ".irs--shiny .irs-bar { background: linear-gradient(90deg, #0ea5e9, #6366f1) !important; border-color: #0ea5e9 !important; }",
+      ".irs--shiny .irs-single, .irs--shiny .irs-from, .irs--shiny .irs-to { background: #6366f1 !important; color: #ffffff !important; font-weight: 600; }",
       ".nav-tabs.card-header-tabs { flex-wrap: nowrap; }",
-      ".nav-tabs.card-header-tabs .nav-link { padding: 0.45rem 0.65rem; font-size: 0.88rem; white-space: nowrap; }",
-      "pre.shiny-text-output { background-color: var(--bs-tertiary-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); border-radius: 0.375rem; padding: 0.75rem; white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-size: 0.82rem; }",
-      "[data-bs-theme='dark'] .alert-success pre, [data-bs-theme='dark'] .alert-info pre { background-color: rgba(0, 0, 0, 0.25); color: #f8f9fa; border-color: rgba(255, 255, 255, 0.2); }",
-      "[data-bs-theme='dark'] .btn-outline-secondary { color: #dce3e8; border-color: #8b9aa4; }",
-      "[data-bs-theme='dark'] .btn-outline-primary { color: #7cd4e8; border-color: #48cae4; }",
-      "[data-bs-theme='dark'] .btn-outline-primary:hover { background-color: #48cae4; color: #0b1e26; }",
-      "[data-bs-theme='dark'] .nav-tabs .nav-link { color: #cfd8de; }",
-      "[data-bs-theme='dark'] .nav-tabs .nav-link.active { color: #ffffff; background-color: var(--bs-body-bg); border-color: var(--bs-border-color) var(--bs-border-color) var(--bs-body-bg); }",
+      ".nav-tabs.card-header-tabs .nav-link { padding: 0.45rem 0.65rem; font-size: 0.88rem; font-weight: 600; white-space: nowrap; color: #334155; }",
+      ".nav-tabs.card-header-tabs .nav-link.active { color: #0284c7 !important; border-bottom: 2px solid #0ea5e9 !important; }",
+      "[data-bs-theme='dark'] .nav-tabs.card-header-tabs .nav-link { color: #cbd5e1; }",
+      "[data-bs-theme='dark'] .nav-tabs.card-header-tabs .nav-link.active { color: #38bdf8 !important; background-color: #141e33 !important; border-color: rgba(99,102,241,0.3) rgba(99,102,241,0.3) #141e33 !important; }",
+      "pre.shiny-text-output { background-color: var(--bs-tertiary-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); border-radius: 0.5rem; padding: 0.85rem; white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-size: 0.82rem; }",
+      "[data-bs-theme='dark'] pre.shiny-text-output { background-color: #0b1120 !important; color: #e2e8f0 !important; border-color: #27354f !important; }",
+      "[data-bs-theme='dark'] .alert-success pre, [data-bs-theme='dark'] .alert-info pre { background-color: rgba(0, 0, 0, 0.30); color: #f8fafc; border-color: rgba(255, 255, 255, 0.22); }",
+      "[data-bs-theme='dark'] .btn-outline-secondary { color: #e2e8f0; border-color: #64748b; }",
+      "[data-bs-theme='dark'] .btn-outline-primary { color: #38bdf8; border-color: #38bdf8; }",
+      "[data-bs-theme='dark'] .btn-outline-primary:hover { background-color: #0ea5e9; color: #ffffff; }",
       sep = "\n"
     )))),
     sidebar = bslib::sidebar(
