@@ -81,6 +81,7 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
   ui <- bslib::page_sidebar(
     title = "specshiny: Neuro-Symbolic Statistical Study Designer",
     theme = bslib::bs_theme(version = 5, bootswatch = "flatly", primary = "#264653", secondary = "#6e7f8d"),
+    fillable = FALSE,
     sidebar = bslib::sidebar(
       width = 390,
       open = "desktop",
@@ -88,6 +89,7 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
     ),
     bslib::layout_columns(
       col_widths = c(6, 6),
+      fill = FALSE,
       mod_spec_controls_ui("controls"),
       mod_spec_preview_ui("preview")
     )

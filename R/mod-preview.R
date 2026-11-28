@@ -15,15 +15,15 @@ mod_spec_preview_ui <- function(id) {
   ns <- shiny::NS(id)
   bslib::navset_card_tab(
     id = ns("preview_tabs"),
-    title = "Verified Spec & Deterministic Output",
+    title = NULL,
     bslib::nav_panel(
-      title = "Model Summary",
+      title = "Summary",
       shiny::uiOutput(ns("summary_ui"))
     ),
     bslib::nav_panel(
-      title = "Spec IR (YAML/JSON)",
+      title = "Spec IR",
       htmltools::tags$div(
-        class = "d-flex justify-content-between align-items-center mb-2",
+        class = "d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2",
         shiny::radioButtons(
           inputId = ns("ir_format"),
           label = NULL,
@@ -42,7 +42,7 @@ mod_spec_preview_ui <- function(id) {
     bslib::nav_panel(
       title = "R Script",
       htmltools::tags$div(
-        class = "d-flex justify-content-between align-items-center mb-2",
+        class = "d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2",
         shiny::actionButton(
           inputId = ns("run_preview"),
           label = "Run Quick Preview (capped)",
@@ -54,7 +54,7 @@ mod_spec_preview_ui <- function(id) {
       shiny::verbatimTextOutput(ns("r_code"))
     ),
     bslib::nav_panel(
-      title = "Quarto Report",
+      title = "Quarto",
       htmltools::tags$div(
         class = "d-flex justify-content-end mb-2",
         shiny::downloadButton(ns("dl_qmd"), "Download .qmd", class = "btn-sm btn-primary")
@@ -179,11 +179,11 @@ mod_spec_preview_server <- function(id,
           htmltools::tags$span(class = "badge text-bg-light border text-dark", sprintf("%d Dynamic Controls", desc$control_count))
         ),
         htmltools::tags$h6("Model Formula"),
-        htmltools::tags$pre(class = "p-2 bg-light border rounded small", m$formula),
+        htmltools::tags$pre(class = "p-2 bg-light border rounded small", style = "white-space: pre-wrap; word-break: break-word;", m$formula),
         htmltools::tags$h6("Mathematical Specification (LaTeX)"),
-        htmltools::tags$pre(class = "p-2 bg-light border rounded small", m$latex),
+        htmltools::tags$pre(class = "p-2 bg-light border rounded small", style = "white-space: pre-wrap; word-break: break-word;", m$latex),
         htmltools::tags$h6("Design Digest"),
-        htmltools::tags$pre(class = "p-2 bg-light border rounded small mb-0", m$text)
+        htmltools::tags$pre(class = "p-2 bg-light border rounded small mb-0", style = "white-space: pre-wrap; word-break: break-word;", m$text)
       )
     })
 
@@ -222,7 +222,7 @@ mod_spec_preview_server <- function(id,
         htmltools::tags$div(
           class = "alert alert-success py-2 px-3 small mb-2",
           htmltools::tags$strong(sprintf("Quick Preview Simulation (%d completed rep%s, first grid cell):", res$n_reps, if (res$n_reps == 1L) "" else "s")),
-          htmltools::tags$pre(class = "mb-0 mt-1", paste(tbl_lines, collapse = "\n"))
+          htmltools::tags$pre(class = "mb-0 mt-1", style = "overflow-x: auto; font-size: 0.78rem; white-space: pre;", paste(tbl_lines, collapse = "\n"))
         )
       )
     })

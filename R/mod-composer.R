@@ -20,9 +20,11 @@ mod_spec_composer_ui <- function(id, default_prompt = NULL) {
 
   htmltools::tagList(
     bslib::card(
+      fill = FALSE,
       class = "mb-3",
       bslib::card_header(htmltools::tags$strong("1. Describe Study in Plain English")),
       bslib::card_body(
+        fillable = FALSE,
         shiny::selectInput(
           inputId = ns("preset_choice"),
           label = "Example Presets",
@@ -49,9 +51,11 @@ mod_spec_composer_ui <- function(id, default_prompt = NULL) {
       )
     ),
     bslib::card(
+      fill = FALSE,
       class = "mb-3",
       bslib::card_header(htmltools::tags$strong("2. Conversational Refinement")),
       bslib::card_body(
+        fillable = FALSE,
         shiny::textInput(
           inputId = ns("refine_input"),
           label = "Edit Instruction",

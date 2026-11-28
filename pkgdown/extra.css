@@ -1,0 +1,20 @@
+/* High-contrast light dropdown menus inside dark flatly navbar */
+.navbar .dropdown-menu {
+  background-color: #ffffff;
+  border: 1px solid #d7e0e4;
+  box-shadow: 0 6px 20px rgba(38, 70, 83, 0.14);
+}
+.navbar .dropdown-menu .dropdown-item {
+  color: #264653;
+}
+.navbar .dropdown-menu .dropdown-item:hover,
+.navbar .dropdown-menu .dropdown-item:focus {
+  background-color: #eef3f5;
+  color: #1b3440;
+}
+.navbar .dropdown-menu .dropdown-header {
+  color: #5b6d75;
+}
+.navbar .dropdown-menu .dropdown-divider {
+  border-top-color: #e2e9ec;
+}

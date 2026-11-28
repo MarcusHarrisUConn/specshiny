@@ -863,9 +863,10 @@ render_spec_controls_ui <- function(descriptor, ns = identity, diff = NULL) {
     })
 
     bslib::card(
+      fill = FALSE,
       class = if (sec_changed) "border-success mb-3" else "mb-3",
       bslib::card_header(
-        class = "d-flex justify-content-between align-items-center py-2",
+        class = "d-flex justify-content-between align-items-center flex-wrap gap-1 py-2",
         htmltools::tags$span(
           htmltools::tags$strong(sec$title),
           sec_badge
@@ -873,10 +874,11 @@ render_spec_controls_ui <- function(descriptor, ns = identity, diff = NULL) {
         htmltools::tags$small(class = "text-muted", sec$subtitle)
       ),
       bslib::card_body(
+        fillable = FALSE,
         class = "py-2",
         do.call(
           bslib::layout_columns,
-          c(list(col_widths = if (length(ctrl_tags) <= 1L) 12 else 6), ctrl_tags)
+          c(list(col_widths = if (length(ctrl_tags) <= 1L) 12 else 6, fill = FALSE), ctrl_tags)
         )
       )
     )

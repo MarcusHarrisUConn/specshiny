@@ -277,8 +277,10 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
       if (length(addable) == 0L) return(NULL)
 
       bslib::card(
+        fill = FALSE,
         class = "mb-3",
         bslib::card_body(
+          fillable = FALSE,
           class = "py-2 d-flex align-items-end gap-2",
           htmltools::tags$div(
             class = "flex-grow-1",
