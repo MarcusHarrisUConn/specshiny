@@ -176,14 +176,14 @@ mod_spec_preview_server <- function(id,
           htmltools::tags$span(class = "badge text-bg-secondary", paste("Expected N:", spec_total_n(sp))),
           htmltools::tags$span(class = "badge text-bg-info", paste("Estimator:", sp$estimator$engine)),
           htmltools::tags$span(class = "badge text-bg-dark", sprintf("Focal %s = %s", focal, format(focal_b))),
-          htmltools::tags$span(class = "badge text-bg-light border text-dark", sprintf("%d Dynamic Controls", desc$control_count))
+          htmltools::tags$span(class = "badge bg-body-secondary text-body border", sprintf("%d Dynamic Controls", desc$control_count))
         ),
         htmltools::tags$h6("Model Formula"),
-        htmltools::tags$pre(class = "p-2 bg-light border rounded small", style = "white-space: pre-wrap; word-break: break-word;", m$formula),
+        htmltools::tags$pre(class = "p-2 bg-body-tertiary text-body border rounded small", style = "white-space: pre-wrap; word-break: break-word;", m$formula),
         htmltools::tags$h6("Mathematical Specification (LaTeX)"),
-        htmltools::tags$pre(class = "p-2 bg-light border rounded small", style = "white-space: pre-wrap; word-break: break-word;", m$latex),
+        htmltools::tags$pre(class = "p-2 bg-body-tertiary text-body border rounded small", style = "white-space: pre-wrap; word-break: break-word;", m$latex),
         htmltools::tags$h6("Design Digest"),
-        htmltools::tags$pre(class = "p-2 bg-light border rounded small mb-0", style = "white-space: pre-wrap; word-break: break-word;", m$text)
+        htmltools::tags$pre(class = "p-2 bg-body-tertiary text-body border rounded small mb-0", style = "white-space: pre-wrap; word-break: break-word;", m$text)
       )
     })
 

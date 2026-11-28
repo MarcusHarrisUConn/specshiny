@@ -858,7 +858,7 @@ render_spec_controls_ui <- function(descriptor, ns = identity, diff = NULL) {
         )
       )
 
-      wrapper_cls <- if (is_ct_changed) "p-2 rounded border border-info bg-light-subtle mb-2" else "mb-2"
+      wrapper_cls <- if (is_ct_changed) "p-2 rounded border border-info bg-body-tertiary mb-2" else "mb-2"
       htmltools::tags$div(class = wrapper_cls, input_widget)
     })
 
@@ -901,9 +901,9 @@ render_diff_badges_ui <- function(diff) {
   if (!inherits(diff, "spec_diff") || !diff$has_changes) {
     return(
       htmltools::tags$div(
-        class = "alert alert-light border py-2 px-3 mb-3 small d-flex align-items-center gap-2",
+        class = "rounded border bg-body-tertiary text-body py-2 px-3 mb-3 small d-flex align-items-center gap-2",
         htmltools::tags$span(class = "badge text-bg-secondary", "Synced"),
-        htmltools::tags$span(class = "text-muted", "Specification IR and dynamic controls are synchronized.")
+        htmltools::tags$span(class = "text-body-secondary", "Specification IR and dynamic controls are synchronized.")
       )
     )
   }
