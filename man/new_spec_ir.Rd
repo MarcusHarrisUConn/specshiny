@@ -48,8 +48,8 @@ among same-level predictors (defaults to \code{NULL} for independent predictors)
 \item{effects}{Optional named list specifying \code{intercept}, \code{fixed}, \code{focal_predictor},
 and \code{random} (\code{intercept}, \code{intercept_sd}, \code{slopes}, \code{corr_matrix}).}
 
-\item{missingness}{Optional named list specifying \code{mechanism} (\code{"none"}, \code{"MCAR"}, \code{"MAR"}),
-\code{rate}, \code{target}, \code{auxiliary}, and \code{strength}.}
+\item{missingness}{Optional named list specifying \code{mechanism} (\code{"none"}, \code{"MCAR"}, \code{"MAR"},
+or \code{"monotone_dropout"}), \code{rate}, \code{target}, \code{auxiliary}, and \code{strength}.}
 
 \item{estimator}{Optional named list specifying \code{engine}, \code{reml}, \code{conf_level},
 and \code{missing_handling}.}
@@ -60,7 +60,7 @@ and \code{missing_handling}.}
 \item{defaults_rationale}{Optional named list mapping dotted IR paths to plain-language
 explanations of inferred defaults.}
 
-\item{schema_version}{Character schema version (defaults to \code{"1.0.0"}).}
+\item{schema_version}{Character schema version (defaults to \code{"1.2.0"}).}
 
 \item{validate}{Logical; if \code{TRUE} (default), validates the resulting IR with
 \code{\link[=assert_valid_spec_ir]{assert_valid_spec_ir()}}.}

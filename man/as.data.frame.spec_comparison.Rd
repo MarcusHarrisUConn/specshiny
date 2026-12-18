@@ -21,3 +21,9 @@ A \code{data.frame} containing the side-by-side scenario metrics.
 \description{
 Coerce a \code{spec_comparison} object to a data frame
 }
+\examples{
+s1 <- new_spec_ir(hierarchy = list(levels = 1L, n_obs = 200L))
+s2 <- new_spec_ir(hierarchy = list(levels = 1L, n_obs = 400L))
+cmp <- compare_specs(small = s1, large = s2)
+as.data.frame(cmp)[, c("scenario", "total_n", "deff", "n_eff")]
+}

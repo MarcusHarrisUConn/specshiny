@@ -24,7 +24,7 @@ level-1 residuals can exhibit heavy tails.
 
 This walkthrough takes a realistic study from plain English all the way to an
 AST-verified standalone simulation script, executed power summary, visualization,
-and reproducible study bundle—running 100% offline.
+and reproducible study bundle, running 100% offline.
 
 ## 1. Plain-English Intent to Verified `spec_ir`
 
@@ -76,8 +76,8 @@ study_spec$missingness$mechanism
 ## 3. Dynamic Minimal UI Control Surface
 
 Notice how `spec_to_controls()` automatically exposes ONLY the active
-parameters for this complex design—including `cluster_size_sd`, `error_df`,
-`inter_beta_x1__z1`, `slope_sd_x1`, `corr_1_2`, and `grid_n_clusters`—while
+parameters for this complex design (including `cluster_size_sd`, `error_df`,
+`inter_beta_x1__z1`, `slope_sd_x1`, `corr_1_2`, and `grid_n_clusters`), while
 still hiding irrelevant controls like `n_obs`, `error_skew`, `missing_rate`, or
 `outcome_link`:
 

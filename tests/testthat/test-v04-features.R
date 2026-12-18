@@ -243,6 +243,7 @@ test_that("compiled longitudinal R script empirically recovers AR(1) autocorrela
 })
 
 test_that("compiled longitudinal monotone_dropout script enforces strict monotonicity and target attrition", {
+  skip_if_not_installed("lme4")
   # Unconditional monotone dropout
   sp_drop <- new_spec_ir(
     design_type = "longitudinal_growth",
@@ -370,11 +371,13 @@ test_that("compare_specs computes exact DEFF, N_eff, variance decomposition, dif
   expect_equal(cmp_list$summary$scenario, c("spec_1", "spec_2"))
 
   # Comparative preview power
-  cmp_pwr <- compare_specs(ols = s_ols, growth = s_long, run_power = TRUE, preview_reps = 4L, seed = 77L)
-  expect_true(cmp_pwr$run_power)
-  expect_true(all(c("est_power", "est_bias", "est_mean_se", "est_coverage") %in% names(cmp_pwr$summary)))
-  expect_true("delta_power" %in% names(cmp_pwr$deltas))
-  expect_no_error(suppressMessages(capture.output(print(cmp_pwr))))
+  if (requireNamespace("lme4", quietly = TRUE)) {
+    cmp_pwr <- compare_specs(ols = s_ols, growth = s_long, run_power = TRUE, preview_reps = 4L, seed = 77L)
+    expect_true(cmp_pwr$run_power)
+    expect_true(all(c("est_power", "est_bias", "est_mean_se", "est_coverage") %in% names(cmp_pwr$summary)))
+    expect_true("delta_power" %in% names(cmp_pwr$deltas))
+    expect_no_error(suppressMessages(capture.output(print(cmp_pwr))))
+  }
 
   # Input validation errors
   expect_error(compare_specs(s_ols), "at least two")
@@ -489,19 +492,21 @@ test_that("v0.4.0 latent bug regressions stay fixed", {
   expect_equal(dim(ref_sl$spec$predictor_corr), c(3L, 3L))
 
   # Bug 2: Preview simulator scales large unbalanced normal clusters & large longitudinal specs safely
-  s_big_unbal <- new_spec_ir(
-    design_type = "multilevel_sim",
-    hierarchy = list(levels = 2L, n_clusters = 150L, cluster_size = 40L, cluster_size_dist = "normal", cluster_size_sd = 12, icc = 0.2),
-    simulation = list(n_reps = 100L, seed = 42L)
-  )
-  prev_unbal <- run_spec_preview_sim(s_big_unbal, max_reps = 2L, max_n = 500L)
-  expect_equal(prev_unbal$summary$n_reps, 2L)
-  expect_true(any(grepl("scaled down", prev_unbal$warnings)))
+  if (requireNamespace("lme4", quietly = TRUE)) {
+    s_big_unbal <- new_spec_ir(
+      design_type = "multilevel_sim",
+      hierarchy = list(levels = 2L, n_clusters = 150L, cluster_size = 40L, cluster_size_dist = "normal", cluster_size_sd = 12, icc = 0.2),
+      simulation = list(n_reps = 100L, seed = 42L)
+    )
+    prev_unbal <- run_spec_preview_sim(s_big_unbal, max_reps = 2L, max_n = 500L)
+    expect_equal(prev_unbal$summary$n_reps, 2L)
+    expect_true(any(grepl("scaled down", prev_unbal$warnings)))
 
-  s_big_long <- use_spec_template("longitudinal_growth_ar1", n_clusters = 600L)
-  prev_long <- run_spec_preview_sim(s_big_long, max_reps = 2L, max_n = 400L)
-  expect_equal(prev_long$summary$n_reps, 2L)
-  expect_true(any(grepl("scaled down", prev_long$warnings)))
+    s_big_long <- use_spec_template("longitudinal_growth_ar1", n_clusters = 600L)
+    prev_long <- run_spec_preview_sim(s_big_long, max_reps = 2L, max_n = 400L)
+    expect_equal(prev_long$summary$n_reps, 2L)
+    expect_true(any(grepl("scaled down", prev_long$warnings)))
+  }
 
   # Bug 3: patch_spec_from_control safely collapses vector grid input
   p_vec <- patch_spec_from_control(s_corr, "grid_n_clusters", c("30", "60"))

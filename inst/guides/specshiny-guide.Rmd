@@ -142,13 +142,13 @@ list_spec_templates()[, c("name", "category", "design_type", "estimator")]
 Connect the three reusable modules through two shared `shiny::reactiveVal`
 objects (`spec_rv` and `last_diff_rv`) plus a `spec_history()` stack:
 
-- `mod_spec_composer_ui()` / `mod_spec_composer_server()` --- NL prompt
+- `mod_spec_composer_ui()` / `mod_spec_composer_server()`: NL prompt
   compilation, presets, iterative refinements, clarifications, and defaults
   rationale.
-- `mod_spec_controls_ui()` / `mod_spec_controls_server()` --- minimal active
+- `mod_spec_controls_ui()` / `mod_spec_controls_server()`: minimal active
   `bslib` widgets, loop-free bidirectional sync, undo/redo buttons, visual
   diff badges, and inline guardrail alerts.
-- `mod_spec_preview_ui()` / `mod_spec_preview_server()` --- live mathematical
+- `mod_spec_preview_ui()` / `mod_spec_preview_server()`: live mathematical
   equations, YAML/JSON IR, AST-verified R script, budget-capped quick preview
   runner (`max_preview_reps`, `max_preview_n`, `max_preview_seconds`), Quarto
   `.qmd` report, and download handlers.

@@ -16,9 +16,9 @@ knitr::opts_chunk$set(
 
 ## Why Neuro-Symbolic Statistical Interfaces?
 
-When building Shiny applications for open-ended statistical workflows—such as
-Monte Carlo simulations, multilevel power analysis, or missing-data studies—you
-normally face an uncomfortable choice:
+When building Shiny applications for open-ended statistical workflows (such as
+Monte Carlo simulations, multilevel power analysis, or missing-data studies),
+you normally face an uncomfortable choice:
 
 1. **Expose every parameter statically**, resulting in a cluttered 300-control
    cockpit where simple analyses drown in irrelevant options.
@@ -31,8 +31,8 @@ normally face an uncomfortable choice:
 
 - **Natural Language -> Typed Specification IR (`spec_ir`)**: A pluggable
   translator compiles English study descriptions into a declarative,
-  schema-validated JSON/YAML Intermediate Representation—never executing raw
-  model output.
+  schema-validated JSON/YAML Intermediate Representation without ever executing
+  raw model output.
 - **Schema & Statistical Sanity Guardrails**: Pure-R validation checks positive
   variances, ICC bounds, random-slope identifiability, positive-definite
   correlation matrices, missingness rates, and parameter-grid limits.

@@ -10,7 +10,7 @@
 
 ## Overview
 
-Complex statistical Shiny applications—such as generalized Monte Carlo simulation engines, power calculators, or multilevel study designers—typically suffer from either an intimidating "300-button cockpit" or rigid, oversimplified forms. Meanwhile, naive "LLM-writes-R-code" chatbots are fragile, non-reproducible, and unsafe to execute.
+Complex statistical Shiny applications (such as generalized Monte Carlo simulation engines, power calculators, or multilevel study designers) typically suffer from either an intimidating "300-button cockpit" or rigid, oversimplified forms. Meanwhile, naive "LLM-writes-R-code" chatbots are fragile, non-reproducible, and unsafe to execute.
 
 `specshiny` implements a **neuro-symbolic UI architecture** for R and Shiny that separates *user intent*, *interface presentation*, and *statistical execution*:
 
@@ -18,7 +18,7 @@ Complex statistical Shiny applications—such as generalized Monte Carlo simulat
 Natural Language Prompt / Refinements
    │
    ▼  (Pluggable: Rule-Based Offline | OpenAI-Compatible API | Local Ollama)
-Typed Specification IR (`spec_ir` v1.2.0 — JSON / YAML, chained forward migration)
+Typed Specification IR (`spec_ir` v1.2.0: JSON / YAML, chained forward migration)
    │
    ▼  (Strict Schema + Statistical Sanity Guardrails: PD matrices, AR(1) stationarity, identifiability)
    ├──▶ Dynamic `bslib`/Shiny UI Synthesizer (renders ONLY active controls + Undo/Redo + diffs)
@@ -31,7 +31,7 @@ Typed Specification IR (`spec_ir` v1.2.0 — JSON / YAML, chained forward migrat
             (Mandatory static AST safety gate `verify_compiled_r_ast()`; zero `eval(parse())`)
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md) for the complete formal IR grammar, statistical guardrail specification, UI synthesis rules, threat model, and AST verification guarantees.
+See the [Architecture Guide](https://marcusharrisphd.com/specshiny/ARCHITECTURE.html) and [Security & Threat Model](https://marcusharrisphd.com/specshiny/SECURITY.html) for the complete formal IR grammar, statistical guardrail specification, UI synthesis rules, threat model, and AST verification guarantees.
 
 ## Key Features
 
@@ -47,14 +47,17 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) and [SECURITY.md](SECURITY.md) for the co
 - **Dynamic `bslib`/Shiny UI Synthesizer & Undo/Redo (`spec_to_controls()`, `spec_history()`, `mod_spec_composer_*`, `mod_spec_controls_*`, `mod_spec_preview_*`):**
   - Renders **only** the controls relevant to the active specification, maintains loop-free bidirectional sync with full undo/redo history across visual and conversational edits, blocks invalid UI edits with inline statistical guardrail alerts, highlights changes with live visual diff badges, and enforces hard interactive preview budgets so large specs never freeze Shiny.
 - **Deterministic R, Quarto & Study Bundle Compilers (`compile_r_script()`, `compile_quarto_report()`, `verify_compiled_r_ast()`, `export_spec_bundle()`, `verify_spec_bundle()`):**
-  - Converts any validated `spec_ir` into byte-for-byte deterministic, readable, standalone R simulation scripts (`L'Ecuyer-CMRG` RNG, Cholesky correlated predictors & random effects, calibrated MAR, unbalanced clusters, heavy-tailed/skewed errors), sanitized Quarto `.qmd` reports with LaTeX model equations, and SHA-256-verified reproducible study bundles—verified by a mandatory static positive-allowlist AST safety gate (`verify_compiled_r_ast()`) with **zero `eval(parse())`**.
+  - Converts any validated `spec_ir` into byte-for-byte deterministic, readable, standalone R simulation scripts (`L'Ecuyer-CMRG` RNG, Cholesky correlated predictors & random effects, calibrated MAR, unbalanced clusters, heavy-tailed/skewed errors), sanitized Quarto `.qmd` reports with LaTeX model equations, and SHA-256-verified reproducible study bundles, all verified by a mandatory static positive-allowlist AST safety gate (`verify_compiled_r_ast()`) with **zero `eval(parse())`**.
 - **Bundled Reference Demo App (`run_specshiny_demo()`):**
   - Ships a ready-to-run `bslib` Shiny application demonstrating the complete neuro-symbolic pipeline out of the box.
 
 ## Installation
 
 ```r
-# Install development version from GitHub
+# Install from CRAN (once available)
+install.packages("specshiny")
+
+# Or install the development version from GitHub
 # install.packages("remotes")
 remotes::install_github("MarcusHarrisUConn/specshiny")
 ```
@@ -96,13 +99,13 @@ run_specshiny_demo()
 ## Documentation & Vignettes
 
 - Online documentation site: <https://marcusharrisphd.com/specshiny/>
-- `vignette("getting-started", package = "specshiny")` — End-to-end neuro-symbolic workflow from English prompts to executed R scripts and Quarto reports.
-- `vignette("multilevel-power-walkthrough", package = "specshiny")` — Full 2-level cross-level interaction, unbalanced cluster size, and heavy-tailed error power study walkthrough.
-- `vignette("longitudinal-and-templates", package = "specshiny")` — Longitudinal growth curves with AR(1) autocorrelation and monotone dropout, `compare_specs()` design efficiency analysis, and custom template registration.
-- `vignette("building-custom-apps", package = "specshiny")` — Composing dynamic `bslib`/Shiny apps with undo/redo history, preview budget caps, `testServer()`, and OpenAI/Ollama translators.
-- `vignette("ir-schema-and-safety", package = "specshiny")` — Closed IR allowlists, schema migration, static AST verification, Quarto/LaTeX/XSS defenses, and SHA-256 study bundles.
-- [ARCHITECTURE.md](ARCHITECTURE.md) — Formal IR specification, validation guardrails, and design invariants.
-- [SECURITY.md](SECURITY.md) — Threat model, adversarial red-team audit findings, and static AST verification guarantees.
+- `vignette("getting-started", package = "specshiny")`: End-to-end neuro-symbolic workflow from English prompts to executed R scripts and Quarto reports.
+- `vignette("multilevel-power-walkthrough", package = "specshiny")`: Full 2-level cross-level interaction, unbalanced cluster size, and heavy-tailed error power study walkthrough.
+- `vignette("longitudinal-and-templates", package = "specshiny")`: Longitudinal growth curves with AR(1) autocorrelation and monotone dropout, `compare_specs()` design efficiency analysis, and custom template registration.
+- `vignette("building-custom-apps", package = "specshiny")`: Composing dynamic `bslib`/Shiny apps with undo/redo history, preview budget caps, `testServer()`, and OpenAI/Ollama translators.
+- `vignette("ir-schema-and-safety", package = "specshiny")`: Closed IR allowlists, schema migration, static AST verification, Quarto/LaTeX/XSS defenses, and SHA-256 study bundles.
+- [Architecture Guide](https://marcusharrisphd.com/specshiny/ARCHITECTURE.html): Formal IR specification, validation guardrails, and design invariants.
+- [Security & Threat Model](https://marcusharrisphd.com/specshiny/SECURITY.html): Threat model, adversarial red-team audit findings, and static AST verification guarantees.
 
 ## Quantitative Research Suite
 

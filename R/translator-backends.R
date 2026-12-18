@@ -169,19 +169,21 @@ translator_ollama <- function(model = "llama3.1",
 #' substr(spec_system_prompt("create"), 1, 120)
 spec_system_prompt <- function(mode = c("create", "refine")) {
   mode <- match.arg(mode)
+  ver <- SPEC_SCHEMA_VERSION
+  designs <- paste(spec_design_types(), collapse = ", ")
   task_line <- if (mode == "create") {
-    "Translate the user's statistical or simulation study description into a valid spec_ir v1.0.0 JSON object."
+    sprintf("Translate the user's statistical or simulation study description into a valid spec_ir v%s JSON object.", ver)
   } else {
-    "Modify the provided spec_ir v1.0.0 JSON object according to the user's refinement instruction, preserving all untouched fields."
+    sprintf("Modify the provided spec_ir v%s JSON object according to the user's refinement instruction, preserving all untouched fields.", ver)
   }
 
   paste(
     "You are a neuro-symbolic statistical specification compiler for the R package specshiny.",
     task_line,
     "CRITICAL RULES:",
-    "1. Return ONLY a single valid JSON object with keys 'spec' (a valid spec_ir v1.0.0 object) and 'clarifications' (array of clarification objects).",
+    sprintf("1. Return ONLY a single valid JSON object with keys 'spec' (a valid spec_ir v%s object) and 'clarifications' (array of clarification objects).", ver),
     "2. NEVER emit executable R code, shell commands, unknown extra JSON properties, or prose outside the JSON object.",
-    "3. schema_version must be '1.0.0'. design_type must be one of: monte_carlo_lm, power_analysis, multilevel_sim, two_level_mlm.",
+    sprintf("3. schema_version must be '%s'. design_type must be one of: %s.", ver, designs),
     "4. All variable identifiers must be pure ASCII matching ^[A-Za-z][A-Za-z0-9_]*$ (<= 64 chars) and avoid R reserved words.",
     "5. Enforce statistical sanity: positive SDs, ICC in [0, 1), positive-definite corr_matrix/predictor_corr, level-1 predictors only for random slopes, missingness rate in [0, 0.95).",
     "6. Document every inferred default in spec.defaults_rationale as dotted-path -> plain-language explanation.",

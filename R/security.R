@@ -389,7 +389,7 @@ validate_max_response_bytes <- function(max_bytes) {
 
 is_system_function_symbol <- function(sym) {
   if (!is_chr_scalar(sym) || !nzchar(sym)) return(FALSE)
-  envs <- list(baseenv(), globalenv())
+  envs <- list(baseenv())
   for (pkg in c("utils", "stats", "tools", "methods", "graphics", "grDevices")) {
     ns <- tryCatch(asNamespace(pkg), error = function(e) NULL)
     if (!is.null(ns)) envs[[length(envs) + 1L]] <- ns
@@ -433,7 +433,7 @@ is_narrow_rng_seed_access <- function(node) {
 #' functions defined earlier in lexical order). Rejects all `:::`, `<<-`,
 #' dynamic/computed callees, arbitrary S4 slots, arbitrary package loading,
 #' extra-argument injections in `library()` / `requireNamespace()`, and
-#' dangerous or unwhitelisted primitives—even when passed as higher-order
+#' dangerous or unwhitelisted primitives, even when passed as higher-order
 #' function arguments (e.g., to `lapply`, `vapply`, or `tryCatch`).
 #'
 #' @param script Character scalar (or vector of lines) containing R source code.

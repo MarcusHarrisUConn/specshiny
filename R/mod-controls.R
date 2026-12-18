@@ -73,6 +73,7 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
     structure_key_rv <- shiny::reactiveVal("")
     render_tick_rv <- shiny::reactiveVal(0L)
     history_tick_rv <- shiny::reactiveVal(0L)
+    header_state_rv <- shiny::reactiveVal(NULL)
     last_seen_spec_rv <- shiny::reactiveVal(init_sp)
     navigating_history_env <- new.env(parent = emptyenv())
     navigating_history_env$active <- FALSE
@@ -94,6 +95,17 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
       history_can_redo(history)
     })
 
+    sync_header_state <- function(desc) {
+      new_st <- list(
+        count = desc$control_count,
+        can_undo = history_can_undo(history),
+        can_redo = history_can_redo(history)
+      )
+      if (!identical(shiny::isolate(header_state_rv()), new_st)) {
+        header_state_rv(new_st)
+      }
+    }
+
     # Register an observer once per unique control_id so UI -> IR works without leaks
     register_control_observer <- function(cid) {
       if (exists(cid, envir = registered_ids, inherits = FALSE)) {
@@ -107,7 +119,7 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
         val <- input[[cid]]
         if (is.null(val)) return()
 
-        cur_desc <- spec_to_controls(cur)
+        cur_desc <- shiny::isolate(descriptor_r())
         if (!(cid %in% cur_desc$control_ids)) return()
 
         res <- patch_spec_from_control(cur, cid, val)
@@ -134,6 +146,7 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
       for (cid in init_desc$control_ids) {
         register_control_observer(cid)
       }
+      sync_header_state(init_desc)
     }
 
     # IR -> UI synchronization observer (also records undo/redo snapshots)
@@ -141,7 +154,8 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
       sp <- spec_rv()
       if (is.null(sp)) return()
       prev_sp <- shiny::isolate(last_seen_spec_rv())
-      if (!is.null(prev_sp) && diff_spec_ir(prev_sp, sp)$has_changes) {
+      sync_diff <- if (!is.null(prev_sp)) diff_spec_ir(prev_sp, sp) else NULL
+      if (!is.null(sync_diff) && sync_diff$has_changes) {
         guardrail_error_rv(NULL)
       }
       last_seen_spec_rv(sp)
@@ -151,7 +165,8 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
         history_tick_rv(shiny::isolate(history_tick_rv()) + 1L)
       }
 
-      desc <- spec_to_controls(sp)
+      desc <- descriptor_r()
+      sync_header_state(desc)
 
       for (cid in desc$control_ids) {
         register_control_observer(cid)
@@ -162,9 +177,18 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
         structure_key_rv(desc$structure_key)
         render_tick_rv(shiny::isolate(render_tick_rv()) + 1L)
       } else {
+        changed_paths <- if (is.null(sync_diff)) NULL else sync_diff$changed_paths
         for (sec in desc$sections) {
           for (ct in sec$controls) {
-            push_widget_value(session, ct)
+            cur_in <- shiny::isolate(input[[ct$id]])
+            needs_push <- if (!is.null(cur_in)) {
+              !values_semantically_equal(cur_in, ct$value)
+            } else {
+              is.null(changed_paths) || (ct$path %in% changed_paths)
+            }
+            if (isTRUE(needs_push)) {
+              push_widget_value(session, ct)
+            }
           }
         }
       }
@@ -215,9 +239,8 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
     })
 
     output$controls_header <- shiny::renderUI({
-      desc <- descriptor_r()
-      u_ok <- can_undo_r()
-      r_ok <- can_redo_r()
+      st <- header_state_rv()
+      shiny::req(st)
       htmltools::tags$div(
         class = "d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2",
         htmltools::tags$h5(class = "mb-0", "Dynamic Design Controls"),
@@ -226,16 +249,16 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
           shiny::actionButton(
             inputId = ns("undo_btn"),
             label = "Undo",
-            class = if (u_ok) "btn-outline-secondary btn-sm" else "btn-outline-secondary btn-sm disabled"
+            class = if (st$can_undo) "btn-outline-secondary btn-sm" else "btn-outline-secondary btn-sm disabled"
           ),
           shiny::actionButton(
             inputId = ns("redo_btn"),
             label = "Redo",
-            class = if (r_ok) "btn-outline-secondary btn-sm" else "btn-outline-secondary btn-sm disabled"
+            class = if (st$can_redo) "btn-outline-secondary btn-sm" else "btn-outline-secondary btn-sm disabled"
           ),
           htmltools::tags$span(
             class = "badge text-bg-dark",
-            sprintf("%d active control%s", desc$control_count, if (desc$control_count == 1L) "" else "s")
+            sprintf("%d active control%s", st$count, if (st$count == 1L) "" else "s")
           )
         )
       )
@@ -263,15 +286,15 @@ mod_spec_controls_server <- function(id, spec_rv, last_diff_rv = NULL, history =
 
     output$dynamic_controls <- shiny::renderUI({
       render_tick_rv()
-      sp <- shiny::isolate(spec_rv())
-      shiny::req(sp)
-      desc <- spec_to_controls(sp)
+      desc <- shiny::isolate(descriptor_r())
+      shiny::req(desc)
       render_spec_controls_ui(desc, ns = ns, diff = shiny::isolate(last_diff_rv()))
     })
 
     output$grid_manager_ui <- shiny::renderUI({
-      desc <- descriptor_r()
       sp <- spec_rv()
+      shiny::req(sp)
+      desc <- descriptor_r()
       active_axes <- names(sp$simulation$parameter_grid %||% list())
       addable <- setdiff(desc$available_grid_axes, active_axes)
       if (length(addable) == 0L) return(NULL)

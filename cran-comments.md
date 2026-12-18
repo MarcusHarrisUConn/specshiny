@@ -1,20 +1,23 @@
 ## R CMD check results
 
-Checked locally on macOS (`aarch64-apple-darwin23`, R 4.6.1) and across 5 GitHub Actions platforms (`windows-latest`, `macos-latest`, and `ubuntu-latest` on R `devel`, `release`, and `oldrel-1`):
+Checked locally on macOS (`aarch64-apple-darwin23`, R 4.6.1) with `_R_CHECK_FORCE_SUGGESTS_=false` and `_R_CHECK_LIMIT_CORES_=true`, and across 5 GitHub Actions platforms (`windows-latest`, `macos-latest`, and `ubuntu-latest` on R `devel`, `release`, and `oldrel-1`):
 
-* `rcmdcheck::rcmdcheck()` (including PDF reference manual and all 5 vignettes): `0 errors | 0 warnings | 0 notes`
-* `rcmdcheck::rcmdcheck(args = c("--no-manual", "--as-cran"), env = c("_R_CHECK_CRAN_INCOMING_REMOTE_" = "true", "_R_CHECK_LIMIT_CORES_" = "true"))`: `0 errors | 0 warnings | 1 note` (`New submission`)
-* `urlchecker::url_check()`: `0 issues` (all 11 URLs verified cleanly)
+* `R CMD check --as-cran` (including PDF reference manual and all 5 vignettes, with `_R_CHECK_FORCE_SUGGESTS_=false` and `_R_CHECK_LIMIT_CORES_=true`): `0 errors | 0 warnings | 1 note` (`New submission`)
+* `urlchecker::url_check()`: `0 issues` (all 13 URLs verified cleanly)
 * `spelling::spell_check_package()`: `0 misspellings`
-* `covr::percent_coverage(covr::package_coverage())`: `93.66%`
-* `devtools::test()`: 1,145 assertions across 14 test files pass with `0 failures | 0 warnings | 0 skips`
+* `testthat::test_local()`: 1,149 assertions across 14 test files pass with `0 failures | 0 warnings | 0 skips`
+
+## Method References
+
+This package implements an original neuro-symbolic specification architecture, dynamic 'bslib'/'shiny' interface synthesizer, static abstract syntax tree verifier, and deterministic study compiler; there is no published journal article describing the package architecture itself. The cluster design-effect calculation in `compare_specs()` uses the standard design effect formulation for unequal cluster sizes from Kish (1965) and Eldridge, Ashby, and Kerry (2006) <doi:10.1093/ije/dyl129>.
 
 ## Release summary (0.6.0)
 
-* Polished package `Title:` (`Neuro-Symbolic Specification Engine for Dynamic 'Shiny' Apps`) and `inst/CITATION` for CRAN submission.
+* Hardened CRAN policy compliance across `DESCRIPTION`, `R/`, documentation, tests, and vignettes: expanded `DESCRIPTION` into four concise sentences with single-quoted software names and zero unexpanded acronyms, moved `withr` to `Imports` and replaced manual `.Random.seed` handling in `run_spec_preview_sim()` with `withr::local_seed()`, removed `globalenv()` from `is_system_function_symbol()`, guarded all `lme4`-dependent tests and vignettes for `_R_CHECK_FORCE_SUGGESTS_=false`, added runnable `@examples` to `as.data.frame.spec_comparison()`, replaced relative links in `README.md` with full HTTPS documentation URLs, and upgraded the demo application's `bslib` theme to WCAG AA light/dark contrast with `bs_add_rules()`, `shiny::useBusyIndicators()`, `bslib::input_task_button()`, and reduced reactive recomputations.
+* Polished package `Title:` (`Neuro-Symbolic Specification Engine for Dynamic 'shiny' Apps`) and `inst/CITATION` for CRAN submission.
 * Added package hex logo (`man/figures/logo.png`), favicons (`pkgdown/favicon/`, ignored via `.Rbuildignore`), live CI/pkgdown/MIT badges, and Quantitative Research Suite cross-links in `README.md`.
 * Updated `.github/workflows/pkgdown.yaml` to install TinyTeX and build both `docs/specshiny-manual.pdf` and `docs/specshiny-guide.pdf` in CI.
-* Zero new dependencies added. All offline tests, examples, and 5 vignettes run without network access, respect `<= 2` CPU cores, write strictly to `tempdir()` with full cleanup, and preserve global `.Random.seed`, `RNGkind()`, options, and session template registry state.
+* All offline tests, examples, and 5 vignettes run without network access, respect `<= 2` CPU cores, write strictly to `tempdir()` with full cleanup, and preserve global `.Random.seed`, `RNGkind()`, options, and session template registry state.
 
 ## Release summary (0.5.2)
 

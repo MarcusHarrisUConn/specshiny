@@ -303,6 +303,7 @@ test_that("HIGH-03: OpenAI API key is never serialized to RDS; CRLF, bad tempera
 })
 
 test_that("HIGH-04: parameter_grid ICC sweeps dynamically recompute tau0 even when intercept_sd is explicitly set", {
+  skip_if_not_installed("lme4")
   sp <- new_spec_ir(
     design_type = "multilevel_sim",
     hierarchy = list(levels = 2L, n_clusters = 80L, cluster_size = 15L, icc = 0.2),
@@ -535,15 +536,18 @@ test_that("LOW-02: compare_specs accurately accounts for left-censored normal cl
   expect_true("cluster_size_left_censoring" %in% v_unb$warnings$code)
 
   cmp <- compare_specs(bal = s_bal, unb = s_unb)
-  e <- new.env(parent = globalenv())
-  eval(parse(text = compile_r_script(s_unb, run_on_source = FALSE)), envir = e)
-  set.seed(1L)
-  sim_mean_n <- mean(replicate(150L, nrow(e$simulate_one_dataset(e$cfg))))
-  # Analytical left-censored total_n (~463) matches simulated mean N (~462) within 5%
-  expect_lt(abs(cmp$summary$total_n[[2L]] - sim_mean_n) / sim_mean_n, 0.05)
+  if (requireNamespace("lme4", quietly = TRUE)) {
+    e <- new.env(parent = globalenv())
+    eval(parse(text = compile_r_script(s_unb, run_on_source = FALSE)), envir = e)
+    set.seed(1L)
+    sim_mean_n <- mean(replicate(150L, nrow(e$simulate_one_dataset(e$cfg))))
+    # Analytical left-censored total_n (~463) matches simulated mean N (~462) within 5%
+    expect_lt(abs(cmp$summary$total_n[[2L]] - sim_mean_n) / sim_mean_n, 0.05)
+  }
 })
 
 test_that("LOW-03: run_spec_preview_sim never scales longitudinal n_clusters UP above spec value", {
+  skip_if_not_installed("lme4")
   sp <- new_spec_ir(
     design_type = "longitudinal_growth",
     hierarchy = list(levels = 2L, n_clusters = 3L, time_points = 100L, cluster_size = 100L, icc = 0.3),

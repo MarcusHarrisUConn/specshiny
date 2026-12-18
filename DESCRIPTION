@@ -1,18 +1,20 @@
 Package: specshiny
-Title: Neuro-Symbolic Specification Engine for Dynamic 'Shiny' Apps
+Title: Neuro-Symbolic Specification Engine for Dynamic 'shiny' Apps
 Version: 0.6.0
 Authors@R:
     person("Marcus", "Harris", , "marcus.harris.uconn@gmail.com", role = c("aut", "cre", "cph"))
-Description: Implements a neuro-symbolic architecture that compiles
-    natural-language descriptions of statistical and simulation studies into a
-    strictly schema-validated intermediate representation (IR) with statistical
-    sanity guardrails, dynamically synthesizes context-specific 'bslib' and
-    'Shiny' user interfaces with bidirectional synchronization, undo/redo
-    history, and visual change diffs, and deterministically compiles validated
-    specifications into AST-verified standalone R scripts, 'Quarto' reports,
-    and reproducible study bundles without evaluating untrusted language model
-    output (supporting offline rule-based parsing as well as 'OpenAI' and
-    'Ollama' backends using 'YAML' and 'JSON' serialization).
+Description: Compiles natural-language descriptions of statistical and
+    simulation studies into a strictly schema-validated intermediate
+    representation with built-in statistical sanity guardrails. Dynamically
+    synthesizes context-specific 'bslib' and 'shiny' user interfaces with
+    bidirectional synchronization, undo and redo history, and live visual
+    change diffs so complex study designs remain accessible without cluttered
+    forms. Deterministically compiles validated specifications into standalone
+    R simulation scripts verified by static abstract syntax tree inspection,
+    sanitized 'Quarto' reports, and reproducible study bundles without
+    executing untrusted language model output. Supports offline rule-based
+    parsing alongside pluggable 'OpenAI' and 'Ollama' backends with structured
+    text serialization.
 License: MIT + file LICENSE
 URL: https://github.com/MarcusHarrisUConn/specshiny,
     https://marcusharrisphd.com/specshiny/
@@ -36,12 +38,12 @@ Imports:
     stats,
     tools,
     utils,
+    withr,
     yaml
 Suggests:
     ggplot2,
     knitr,
     lme4,
     rmarkdown,
-    testthat (>= 3.0.0),
-    withr
+    testthat (>= 3.0.0)
 VignetteBuilder: knitr

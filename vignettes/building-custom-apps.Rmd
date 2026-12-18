@@ -63,13 +63,15 @@ initial <- nl_to_spec(
 
 ui <- page_sidebar(
   title = "Custom Multilevel Study Studio",
-  theme = bs_theme(version = 5, bootswatch = "flatly"),
+  theme = bs_theme(version = 5, preset = "flatly"),
+  fillable = FALSE,
   sidebar = sidebar(
     width = 380,
     mod_spec_composer_ui("composer")
   ),
   layout_columns(
-    col_widths = c(6, 6),
+    col_widths = breakpoints(sm = 12, lg = c(6, 6)),
+    fill = FALSE,
     mod_spec_controls_ui("controls"),
     mod_spec_preview_ui("preview")
   )

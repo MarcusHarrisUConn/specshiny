@@ -876,10 +876,14 @@ render_spec_controls_ui <- function(descriptor, ns = identity, diff = NULL) {
       bslib::card_body(
         fillable = FALSE,
         class = "py-2",
-        do.call(
-          bslib::layout_columns,
-          c(list(col_widths = if (length(ctrl_tags) <= 1L) 12 else 6, fill = FALSE), ctrl_tags)
-        )
+        if (length(ctrl_tags) <= 1L) {
+          htmltools::tagList(ctrl_tags)
+        } else {
+          do.call(
+            bslib::layout_columns,
+            c(list(col_widths = 6, fill = FALSE), ctrl_tags)
+          )
+        }
       )
     )
   })

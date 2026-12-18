@@ -245,12 +245,14 @@ mod_spec_composer_server <- function(id,
       })
 
       bslib::card(
+        fill = FALSE,
         class = "border-warning mb-3",
         bslib::card_header(
           class = "bg-warning-subtle py-2",
           htmltools::tags$strong(sprintf("Clarifications Needed (%d)", length(cls)))
         ),
         bslib::card_body(
+          fillable = FALSE,
           class = "py-2",
           htmltools::tagList(q_widgets),
           shiny::actionButton(

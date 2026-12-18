@@ -94,21 +94,23 @@ ast_report <- verify_compiled_r_ast(r_script)
 c(ast_safe = ast_report$safe, expressions = ast_report$n_expressions)
 
 # Source the compiled script in an isolated environment and inspect one draw
-f_tmp <- tempfile(fileext = ".R")
-writeLines(r_script, f_tmp)
-sim_env <- new.env(parent = baseenv())
-invisible(capture.output(sys.source(f_tmp, envir = sim_env)))
-unlink(f_tmp)
+if (requireNamespace("lme4", quietly = TRUE)) {
+  f_tmp <- tempfile(fileext = ".R")
+  writeLines(r_script, f_tmp)
+  sim_env <- new.env(parent = baseenv())
+  invisible(capture.output(sys.source(f_tmp, envir = sim_env)))
+  unlink(f_tmp)
 
-dat <- sim_env$simulate_one_dataset(sim_env$cfg)
-miss_mat <- matrix(is.na(dat$y), nrow = sp_demo$hierarchy$n_clusters,
-                   ncol = sp_demo$hierarchy$time_points, byrow = TRUE)
+  dat <- sim_env$simulate_one_dataset(sim_env$cfg)
+  miss_mat <- matrix(is.na(dat$y), nrow = sp_demo$hierarchy$n_clusters,
+                     ncol = sp_demo$hierarchy$time_points, byrow = TRUE)
 
-c(
-  wave1_missing = sum(miss_mat[, 1L]),
-  all_subjects_strictly_monotone = all(apply(miss_mat, 1L, function(r) all(diff(as.integer(r)) >= 0L))),
-  final_wave_dropout_rate = round(mean(miss_mat[, ncol(miss_mat)]), 3)
-)
+  c(
+    wave1_missing = sum(miss_mat[, 1L]),
+    all_subjects_strictly_monotone = all(apply(miss_mat, 1L, function(r) all(diff(as.integer(r)) >= 0L))),
+    final_wave_dropout_rate = round(mean(miss_mat[, ncol(miss_mat)]), 3)
+  )
+}
 ```
 
 ## 2. Comparing Competing Designs with `compare_specs()`
@@ -150,14 +152,16 @@ scenario under a shared random seed so you can inspect comparative power, bias,
 and standard errors alongside analytical efficiency:
 
 ```{r compare-power}
-cmp_pwr <- compare_specs(
-  ols = s_ols,
-  balanced_crt = s_crt,
-  run_power = TRUE,
-  preview_reps = 10L,
-  seed = 2026L
-)
-as.data.frame(cmp_pwr)[, c("scenario", "total_n", "n_eff", "focal_effect", "est_power", "est_mean_se")]
+if (requireNamespace("lme4", quietly = TRUE)) {
+  cmp_pwr <- compare_specs(
+    ols = s_ols,
+    balanced_crt = s_crt,
+    run_power = TRUE,
+    preview_reps = 10L,
+    seed = 2026L
+  )
+  as.data.frame(cmp_pwr)[, c("scenario", "total_n", "n_eff", "focal_effect", "est_power", "est_mean_se")]
+}
 ```
 
 ## 3. Built-In & Custom Domain Templates

@@ -48,7 +48,7 @@ non-baseline scenario to the baseline.
 }
 \description{
 Computes analytical design efficiency metrics for two or more validated
-\code{spec_ir} objects---including total sample size \eqn{N}, the Kish /
+\code{spec_ir} objects, including total sample size \eqn{N}, the Kish /
 Eldridge-Ashby-Kerry cluster design effect
 \deqn{\mathrm{DEFF} = 1 + \left(\bar{n}_j (1 + \mathrm{CV}^2) - 1\right)\mathrm{ICC},}
 effective sample size \eqn{N_{\mathrm{eff}} = N / \mathrm{DEFF}}, level-1

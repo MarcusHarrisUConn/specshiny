@@ -13,4 +13,10 @@ test_that("all bundled presets compile into valid specs and demo app constructs 
 
   demo_file <- system.file("shiny", "demo", "app.R", package = "specshiny")
   expect_true(nzchar(demo_file) && file.exists(demo_file))
+
+  # Preview UI enables full-screen card expansion and system prompt matches current schema
+  prev_html <- as.character(mod_spec_preview_ui("preview"))
+  expect_match(prev_html, "bslib-full-screen-enter", fixed = TRUE)
+  expect_match(spec_system_prompt("create"), "1.2.0", fixed = TRUE)
+  expect_match(spec_system_prompt("create"), "longitudinal_growth", fixed = TRUE)
 })

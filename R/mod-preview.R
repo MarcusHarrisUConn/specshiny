@@ -13,9 +13,31 @@
 #' inherits(ui, "bslib_fragment") || inherits(ui, "shiny.tag")
 mod_spec_preview_ui <- function(id) {
   ns <- shiny::NS(id)
+  preview_btn <- if (exists("input_task_button", envir = asNamespace("bslib"), inherits = FALSE)) {
+    bslib::input_task_button(
+      id = ns("run_preview"),
+      label = "Run Quick Preview (capped)",
+      label_busy = "Running preview...",
+      icon_busy = htmltools::tags$span(
+        class = "spinner-border spinner-border-sm me-1",
+        role = "status",
+        `aria-hidden` = "true"
+      ),
+      type = "outline-primary",
+      class = "btn-sm"
+    )
+  } else {
+    shiny::actionButton(
+      inputId = ns("run_preview"),
+      label = "Run Quick Preview (capped)",
+      class = "btn-sm btn-outline-primary"
+    )
+  }
+
   bslib::navset_card_tab(
     id = ns("preview_tabs"),
     title = NULL,
+    full_screen = TRUE,
     bslib::nav_panel(
       title = "Summary",
       shiny::uiOutput(ns("summary_ui"))
@@ -43,11 +65,7 @@ mod_spec_preview_ui <- function(id) {
       title = "R Script",
       htmltools::tags$div(
         class = "d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2",
-        shiny::actionButton(
-          inputId = ns("run_preview"),
-          label = "Run Quick Preview (capped)",
-          class = "btn-sm btn-outline-primary"
-        ),
+        preview_btn,
         shiny::downloadButton(ns("dl_r"), "Download .R", class = "btn-sm btn-primary")
       ),
       shiny::uiOutput(ns("preview_run_ui")),
@@ -267,19 +285,13 @@ run_spec_preview_sim <- function(spec,
     cli::cli_abort("Package {.pkg lme4} is required to run multilevel preview simulations.")
   }
 
-  # Preserve global RNG state cleanly (CRAN hygiene)
-  has_seed <- exists(".Random.seed", envir = globalenv(), inherits = FALSE)
-  old_seed <- if (has_seed) get(".Random.seed", envir = globalenv(), inherits = FALSE) else NULL
-  old_kind <- RNGkind()
-  on.exit({
-    if (has_seed) {
-      assign(".Random.seed", old_seed, envir = globalenv())
-    } else if (exists(".Random.seed", envir = globalenv(), inherits = FALSE)) {
-      rm(".Random.seed", envir = globalenv())
-    } else {
-      RNGkind(kind = old_kind[[1L]], normal.kind = old_kind[[2L]], sample.kind = old_kind[[3L]])
-    }
-  }, add = TRUE)
+  # Preserve caller RNG state and kind cleanly via withr::local_seed()
+  withr::local_seed(
+    seed = as.integer(spec$simulation$seed),
+    .rng_kind = "L'Ecuyer-CMRG",
+    .rng_normal_kind = "Inversion",
+    .rng_sample_kind = "Rejection"
+  )
 
   warns <- character()
   orig_reps <- as.integer(spec$simulation$n_reps)
@@ -356,8 +368,6 @@ run_spec_preview_sim <- function(spec,
   }
   true_beta <- spec_focal_beta(spec)
   form <- stats::as.formula(spec_to_math(spec)$formula)
-
-  set.seed(as.integer(spec$simulation$seed), kind = "L'Ecuyer-CMRG", normal.kind = "Inversion", sample.kind = "Rejection")
 
   run_one <- function() {
     if (levels_val == 1L) {

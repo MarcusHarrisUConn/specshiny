@@ -89,6 +89,65 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
     NULL
   }
 
+  busy_ui <- if (exists("useBusyIndicators", envir = asNamespace("shiny"), inherits = FALSE)) {
+    shiny::useBusyIndicators()
+  } else {
+    NULL
+  }
+
+  col_spec <- if (exists("breakpoints", envir = asNamespace("bslib"), inherits = FALSE)) {
+    bslib::breakpoints(sm = 12, lg = c(6, 6))
+  } else {
+    c(6, 6)
+  }
+
+  app_theme <- bslib::bs_theme(
+    version = 5,
+    preset = "zephyr",
+    primary = "#0369a1",
+    secondary = "#4f46e5",
+    success = "#047857",
+    info = "#0e7490",
+    warning = "#b45309",
+    danger = "#be123c"
+  )
+  app_theme <- bslib::bs_add_rules(
+    app_theme,
+    paste(
+      "body { background: radial-gradient(circle at 12% 0%, rgba(3, 105, 161, 0.08), transparent 38%), radial-gradient(circle at 92% 10%, rgba(79, 70, 229, 0.08), transparent 36%), #f3f7fc; }",
+      "[data-bs-theme='dark'] { --bs-primary: #38bdf8; --bs-primary-rgb: 56, 189, 248; --bs-link-color: #38bdf8; --bs-link-hover-color: #7dd3fc; }",
+      "[data-bs-theme='dark'] body { background: radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 40%), radial-gradient(circle at 92% 10%, rgba(129, 140, 248, 0.14), transparent 38%), #0c1220; }",
+      ".navbar, .bslib-page-title { background: linear-gradient(120deg, #0c4a6e 0%, #0369a1 52%, #4f46e5 100%) !important; color: #ffffff !important; box-shadow: 0 4px 18px rgba(3, 105, 161, 0.22); border-bottom: none !important; }",
+      ".navbar .container-fluid, .bslib-page-title { width: 100%; }",
+      ".bslib-sidebar-layout > .sidebar { background: rgba(255, 255, 255, 0.92); border-right: 1px solid rgba(3, 105, 161, 0.16); }",
+      "[data-bs-theme='dark'] .bslib-sidebar-layout > .sidebar { background: rgba(17, 25, 42, 0.94); border-right: 1px solid rgba(129, 140, 248, 0.28); }",
+      ".card { border-radius: 12px !important; border: 1px solid rgba(3, 105, 161, 0.16) !important; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); overflow: hidden; }",
+      "[data-bs-theme='dark'] .card { background-color: #141e33 !important; border: 1px solid rgba(129, 140, 248, 0.26) !important; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); }",
+      ".card > .card-header { background: linear-gradient(90deg, rgba(3, 105, 161, 0.09), rgba(79, 70, 229, 0.07)); border-bottom: 1px solid rgba(3, 105, 161, 0.15); font-weight: 600; }",
+      "[data-bs-theme='dark'] .card > .card-header { background: linear-gradient(90deg, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.16)); border-bottom: 1px solid rgba(129, 140, 248, 0.25); color: #f1f5f9; }",
+      ".sidebar .card:nth-of-type(1) { border-top: 3px solid #0369a1 !important; }",
+      ".sidebar .card:nth-of-type(2) { border-top: 3px solid #047857 !important; }",
+      ".btn-primary { background: linear-gradient(135deg, #0369a1 0%, #4f46e5 100%) !important; border: none !important; color: #ffffff !important; font-weight: 600; box-shadow: 0 3px 10px rgba(3, 105, 161, 0.26); }",
+      ".btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }",
+      ".btn-success { background: linear-gradient(135deg, #047857 0%, #0e7490 100%) !important; border: none !important; color: #ffffff !important; font-weight: 600; box-shadow: 0 3px 10px rgba(4, 120, 87, 0.26); }",
+      ".btn-success:hover { filter: brightness(1.08); transform: translateY(-1px); }",
+      ".irs--shiny .irs-bar { background: linear-gradient(90deg, #0369a1, #4f46e5) !important; border-color: #0369a1 !important; }",
+      ".irs--shiny .irs-single, .irs--shiny .irs-from, .irs--shiny .irs-to { background: #4f46e5 !important; color: #ffffff !important; font-weight: 600; }",
+      ".nav-tabs.card-header-tabs { flex-wrap: nowrap; }",
+      ".nav-tabs.card-header-tabs .nav-link { padding: 0.45rem 0.65rem; font-size: 0.88rem; font-weight: 600; white-space: nowrap; color: #334155; }",
+      ".nav-tabs.card-header-tabs .nav-link.active { color: #0369a1 !important; border-bottom: 2px solid #0369a1 !important; }",
+      "[data-bs-theme='dark'] .nav-tabs.card-header-tabs .nav-link { color: #cbd5e1; }",
+      "[data-bs-theme='dark'] .nav-tabs.card-header-tabs .nav-link.active { color: #38bdf8 !important; background-color: #141e33 !important; border-color: rgba(129, 140, 248, 0.3) rgba(129, 140, 248, 0.3) #141e33 !important; }",
+      "pre.shiny-text-output { background-color: var(--bs-tertiary-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); border-radius: 0.5rem; padding: 0.85rem; white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-size: 0.82rem; }",
+      "[data-bs-theme='dark'] pre.shiny-text-output { background-color: #0b1120 !important; color: #e2e8f0 !important; border-color: #27354f !important; }",
+      "[data-bs-theme='dark'] .alert-success pre, [data-bs-theme='dark'] .alert-info pre { background-color: rgba(0, 0, 0, 0.30); color: #f8fafc; border-color: rgba(255, 255, 255, 0.22); }",
+      "[data-bs-theme='dark'] .btn-outline-secondary { color: #e2e8f0; border-color: #64748b; }",
+      "[data-bs-theme='dark'] .btn-outline-primary { color: #38bdf8; border-color: #38bdf8; }",
+      "[data-bs-theme='dark'] .btn-outline-primary:hover { background-color: #0369a1; color: #ffffff; }",
+      sep = "\n"
+    )
+  )
+
   ui <- bslib::page_sidebar(
     title = htmltools::tags$div(
       class = "d-flex justify-content-between align-items-center w-100 gap-3",
@@ -104,56 +163,16 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
       dark_toggle
     ),
     window_title = "specshiny: Neuro-Symbolic Statistical Study Designer",
-    theme = bslib::bs_theme(
-      version = 5,
-      bootswatch = "zephyr",
-      primary = "#0ea5e9",
-      secondary = "#6366f1",
-      success = "#10b981",
-      info = "#06b6d4",
-      warning = "#f59e0b",
-      danger = "#f43f5e"
-    ),
+    theme = app_theme,
     fillable = FALSE,
-    htmltools::tags$head(htmltools::tags$style(htmltools::HTML(paste(
-      "body { background: radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.10), transparent 38%), radial-gradient(circle at 92% 10%, rgba(99, 102, 241, 0.10), transparent 36%), #f3f7fc; }",
-      "[data-bs-theme='dark'] body { background: radial-gradient(circle at 12% 0%, rgba(14, 165, 233, 0.16), transparent 40%), radial-gradient(circle at 92% 10%, rgba(139, 92, 246, 0.16), transparent 38%), #0c1220; }",
-      ".navbar, .bslib-page-title { background: linear-gradient(120deg, #0f4c75 0%, #0ea5e9 52%, #6366f1 100%) !important; color: #ffffff !important; box-shadow: 0 4px 18px rgba(14, 165, 233, 0.22); border-bottom: none !important; }",
-      ".navbar .container-fluid, .bslib-page-title { width: 100%; }",
-      ".bslib-sidebar-layout > .sidebar { background: rgba(255, 255, 255, 0.88); border-right: 1px solid rgba(14, 165, 233, 0.18); }",
-      "[data-bs-theme='dark'] .bslib-sidebar-layout > .sidebar { background: rgba(17, 25, 42, 0.92); border-right: 1px solid rgba(99, 102, 241, 0.28); }",
-      ".card { border-radius: 12px !important; border: 1px solid rgba(14, 165, 233, 0.16) !important; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); overflow: hidden; }",
-      "[data-bs-theme='dark'] .card { background-color: #141e33 !important; border: 1px solid rgba(99, 102, 241, 0.26) !important; box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35); }",
-      ".card > .card-header { background: linear-gradient(90deg, rgba(14, 165, 233, 0.10), rgba(99, 102, 241, 0.08)); border-bottom: 1px solid rgba(14, 165, 233, 0.15); font-weight: 600; }",
-      "[data-bs-theme='dark'] .card > .card-header { background: linear-gradient(90deg, rgba(14, 165, 233, 0.18), rgba(99, 102, 241, 0.18)); border-bottom: 1px solid rgba(99, 102, 241, 0.25); color: #f1f5f9; }",
-      ".sidebar .card:nth-of-type(1) { border-top: 3px solid #0ea5e9 !important; }",
-      ".sidebar .card:nth-of-type(2) { border-top: 3px solid #10b981 !important; }",
-      ".btn-primary { background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%) !important; border: none !important; color: #ffffff !important; font-weight: 600; box-shadow: 0 3px 10px rgba(14, 165, 233, 0.28); }",
-      ".btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }",
-      ".btn-success { background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%) !important; border: none !important; color: #ffffff !important; font-weight: 600; box-shadow: 0 3px 10px rgba(16, 185, 129, 0.26); }",
-      ".btn-success:hover { filter: brightness(1.06); transform: translateY(-1px); }",
-      ".irs--shiny .irs-bar { background: linear-gradient(90deg, #0ea5e9, #6366f1) !important; border-color: #0ea5e9 !important; }",
-      ".irs--shiny .irs-single, .irs--shiny .irs-from, .irs--shiny .irs-to { background: #6366f1 !important; color: #ffffff !important; font-weight: 600; }",
-      ".nav-tabs.card-header-tabs { flex-wrap: nowrap; }",
-      ".nav-tabs.card-header-tabs .nav-link { padding: 0.45rem 0.65rem; font-size: 0.88rem; font-weight: 600; white-space: nowrap; color: #334155; }",
-      ".nav-tabs.card-header-tabs .nav-link.active { color: #0284c7 !important; border-bottom: 2px solid #0ea5e9 !important; }",
-      "[data-bs-theme='dark'] .nav-tabs.card-header-tabs .nav-link { color: #cbd5e1; }",
-      "[data-bs-theme='dark'] .nav-tabs.card-header-tabs .nav-link.active { color: #38bdf8 !important; background-color: #141e33 !important; border-color: rgba(99,102,241,0.3) rgba(99,102,241,0.3) #141e33 !important; }",
-      "pre.shiny-text-output { background-color: var(--bs-tertiary-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); border-radius: 0.5rem; padding: 0.85rem; white-space: pre-wrap; word-break: break-word; overflow-x: auto; font-size: 0.82rem; }",
-      "[data-bs-theme='dark'] pre.shiny-text-output { background-color: #0b1120 !important; color: #e2e8f0 !important; border-color: #27354f !important; }",
-      "[data-bs-theme='dark'] .alert-success pre, [data-bs-theme='dark'] .alert-info pre { background-color: rgba(0, 0, 0, 0.30); color: #f8fafc; border-color: rgba(255, 255, 255, 0.22); }",
-      "[data-bs-theme='dark'] .btn-outline-secondary { color: #e2e8f0; border-color: #64748b; }",
-      "[data-bs-theme='dark'] .btn-outline-primary { color: #38bdf8; border-color: #38bdf8; }",
-      "[data-bs-theme='dark'] .btn-outline-primary:hover { background-color: #0ea5e9; color: #ffffff; }",
-      sep = "\n"
-    )))),
+    busy_ui,
     sidebar = bslib::sidebar(
       width = 390,
       open = "desktop",
       mod_spec_composer_ui("composer", default_prompt = init_prompt)
     ),
     bslib::layout_columns(
-      col_widths = c(6, 6),
+      col_widths = col_spec,
       fill = FALSE,
       mod_spec_controls_ui("controls"),
       mod_spec_preview_ui("preview")

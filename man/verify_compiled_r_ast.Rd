@@ -28,7 +28,7 @@ allowlist of safe statistical/base functions (or non-shadowing local
 functions defined earlier in lexical order). Rejects all \code{:::}, \verb{<<-},
 dynamic/computed callees, arbitrary S4 slots, arbitrary package loading,
 extra-argument injections in \code{library()} / \code{requireNamespace()}, and
-dangerous or unwhitelisted primitives—even when passed as higher-order
+dangerous or unwhitelisted primitives, even when passed as higher-order
 function arguments (e.g., to \code{lapply}, \code{vapply}, or \code{tryCatch}).
 }
 \examples{

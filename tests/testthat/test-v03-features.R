@@ -133,20 +133,22 @@ test_that("unbalanced cluster sizes validate, parse without family collision, an
   expect_true("cluster_size_sd" %in% spec_to_controls(tr_norm$spec)$control_ids)
 
   # Execute compiled DGP for unbalanced normal and Poisson cluster sizes
-  for (sp in list(tr_norm$spec, tr_pois$spec)) {
-    fp <- tempfile(fileext = ".R")
-    on.exit(unlink(fp), add = TRUE)
-    code <- compile_r_script(sp, file = fp, run_on_source = FALSE)
-    expect_true(verify_compiled_r_ast(code)$safe)
-    env <- new.env(parent = globalenv())
-    sys.source(fp, envir = env)
-    set.seed(55, kind = "L'Ecuyer-CMRG")
-    dat <- env$simulate_one_dataset(env$cfg)
-    counts <- as.numeric(table(dat$school))
-    expect_equal(length(counts), sp$hierarchy$n_clusters)
-    expect_gt(stats::sd(counts), 2)
-    expect_gte(min(counts), 2)
-    expect_lt(abs(mean(counts) - 20), 3)
+  if (requireNamespace("lme4", quietly = TRUE)) {
+    for (sp in list(tr_norm$spec, tr_pois$spec)) {
+      fp <- tempfile(fileext = ".R")
+      on.exit(unlink(fp), add = TRUE)
+      code <- compile_r_script(sp, file = fp, run_on_source = FALSE)
+      expect_true(verify_compiled_r_ast(code)$safe)
+      env <- new.env(parent = globalenv())
+      sys.source(fp, envir = env)
+      set.seed(55, kind = "L'Ecuyer-CMRG")
+      dat <- env$simulate_one_dataset(env$cfg)
+      counts <- as.numeric(table(dat$school))
+      expect_equal(length(counts), sp$hierarchy$n_clusters)
+      expect_gt(stats::sd(counts), 2)
+      expect_gte(min(counts), 2)
+      expect_lt(abs(mean(counts) - 20), 3)
+    }
   }
 })
 
@@ -363,7 +365,10 @@ test_that("mod_spec_preview_server enforces hard preview caps and preserves glob
   )
   spec_rv <- shiny::reactiveVal(huge_spec)
 
+  withr::local_rng_version(getRversion())
+  RNGkind("Mersenne-Twister", "Inversion", "Rejection")
   set.seed(9999)
+  kind_before <- RNGkind()
   seed_before <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
 
   shiny::testServer(
@@ -383,7 +388,8 @@ test_that("mod_spec_preview_server enforces hard preview caps and preserves glob
     }
   )
 
-  # Global .Random.seed is preserved untouched after preview execution
+  # Global .Random.seed and RNGkind() are both preserved untouched after preview execution
   seed_after <- get(".Random.seed", envir = globalenv(), inherits = FALSE)
+  expect_identical(RNGkind(), kind_before)
   expect_identical(seed_before, seed_after)
 })

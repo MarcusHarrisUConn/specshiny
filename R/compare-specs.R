@@ -1,7 +1,7 @@
 #' Compare two or more validated `spec_ir` study designs side by side
 #'
 #' Computes analytical design efficiency metrics for two or more validated
-#' `spec_ir` objects---including total sample size \eqn{N}, the Kish /
+#' `spec_ir` objects, including total sample size \eqn{N}, the Kish /
 #' Eldridge-Ashby-Kerry cluster design effect
 #' \deqn{\mathrm{DEFF} = 1 + \left(\bar{n}_j (1 + \mathrm{CV}^2) - 1\right)\mathrm{ICC},}
 #' effective sample size \eqn{N_{\mathrm{eff}} = N / \mathrm{DEFF}}, level-1
@@ -275,6 +275,11 @@ compare_specs <- function(...,
 #'
 #' @return A `data.frame` containing the side-by-side scenario metrics.
 #' @export
+#' @examples
+#' s1 <- new_spec_ir(hierarchy = list(levels = 1L, n_obs = 200L))
+#' s2 <- new_spec_ir(hierarchy = list(levels = 1L, n_obs = 400L))
+#' cmp <- compare_specs(small = s1, large = s2)
+#' as.data.frame(cmp)[, c("scenario", "total_n", "deff", "n_eff")]
 as.data.frame.spec_comparison <- function(x, row.names = NULL, optional = FALSE, ...) {
   df <- x$summary
   if (!is.null(row.names)) {

@@ -126,15 +126,15 @@ spec_interaction <- function(term1, term2, beta = 0.2) {
 #' @param outcome Optional named list specifying `name`, `family`, `link`, and `residual_sd`.
 #' @param effects Optional named list specifying `intercept`, `fixed`, `focal_predictor`,
 #'   and `random` (`intercept`, `intercept_sd`, `slopes`, `corr_matrix`).
-#' @param missingness Optional named list specifying `mechanism` (`"none"`, `"MCAR"`, `"MAR"`),
-#'   `rate`, `target`, `auxiliary`, and `strength`.
+#' @param missingness Optional named list specifying `mechanism` (`"none"`, `"MCAR"`, `"MAR"`,
+#'   or `"monotone_dropout"`), `rate`, `target`, `auxiliary`, and `strength`.
 #' @param estimator Optional named list specifying `engine`, `reml`, `conf_level`,
 #'   and `missing_handling`.
 #' @param simulation Optional named list specifying `n_reps`, `seed`, `alpha`, and
 #'   `parameter_grid`.
 #' @param defaults_rationale Optional named list mapping dotted IR paths to plain-language
 #'   explanations of inferred defaults.
-#' @param schema_version Character schema version (defaults to `"1.0.0"`).
+#' @param schema_version Character schema version (defaults to `"1.2.0"`).
 #' @param validate Logical; if `TRUE` (default), validates the resulting IR with
 #'   [assert_valid_spec_ir()].
 #'
