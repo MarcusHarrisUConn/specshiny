@@ -289,7 +289,7 @@ mod_spec_preview_server <- function(id,
       det <- preview_detail_rv()
       shiny::req(det)
       draw_spec_preview_plot(det, mode = color_mode_r())
-    }, res = 110)
+    }, res = 76)
 
     output$preview_run_ui <- shiny::renderUI({
       res <- preview_rv()
@@ -520,7 +520,7 @@ draw_spec_preview_plot <- function(detail, mode = "light") {
     col.axis = sub_col,
     col.lab = fg_col,
     col.main = fg_col,
-    mar = c(4.0, 4.2, 2.2, 1.4),
+    mar = c(3.6, 3.6, 2.2, 0.9),
     las = 1
   )
 
@@ -605,10 +605,12 @@ draw_spec_preview_plot <- function(detail, mode = "light") {
       ylim = c(0, ymax),
       col = fill_col,
       border = primary_col,
-      xlab = sprintf("Estimated Effect (%s)", focal_lbl),
-      ylab = "Replications",
-      main = sprintf("Focal Estimates (%d Preview Reps)", length(ests)),
-      cex.main = 0.95,
+      xlab = sprintf("Est. (%s)", focal_lbl),
+      ylab = "Reps",
+      main = sprintf("Focal Estimates (%d Reps)", length(ests)),
+      cex.main = 0.94,
+      cex.lab = 0.88,
+      cex.axis = 0.82,
       bty = "l"
     )
     graphics::abline(h = graphics::axTicks(2), col = grid_col, lty = 3)
@@ -638,15 +640,15 @@ draw_spec_preview_plot <- function(detail, mode = "light") {
   graphics::legend(
     "topright",
     legend = c(
-      sprintf("True beta = %.3f", true_b),
-      sprintf("Preview mean = %.3f", mean_b)
+      sprintf("True = %.3f", true_b),
+      sprintf("Mean = %.3f", mean_b)
     ),
     col = c(target_col, mean_col),
     lty = c(2, 1),
-    lwd = c(2.2, 2.2),
+    lwd = c(2.0, 2.0),
     bty = "n",
     text.col = fg_col,
-    cex = 0.82
+    cex = 0.78
   )
   invisible(TRUE)
 }
