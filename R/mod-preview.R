@@ -253,16 +253,15 @@ mod_spec_preview_server <- function(id,
         htmltools::tags$div(
           class = "d-flex flex-wrap align-items-center gap-2 mb-2",
           htmltools::tags$span(
-            class = "badge text-bg-success",
+            class = "badge text-bg-success text-wrap text-start",
             sprintf(
-              "AST Safety Verified: PASS (0 violations | %d exprs | %d allowlisted calls)",
-              as.integer(ast$n_expressions),
-              length(ast$called_functions)
+              "AST Safety Verified: PASS (0 violations | %d exprs)",
+              as.integer(ast$n_expressions)
             )
           ),
           htmltools::tags$span(
-            class = "badge bg-body-secondary text-body border",
-            "Zero eval()/parse() | Deterministic L'Ecuyer-CMRG"
+            class = "badge bg-body-secondary text-body border text-wrap text-start",
+            "Zero eval()/parse() | L'Ecuyer-CMRG"
           )
         )
       } else {
@@ -608,7 +607,8 @@ draw_spec_preview_plot <- function(detail, mode = "light") {
       border = primary_col,
       xlab = sprintf("Estimated Effect (%s)", focal_lbl),
       ylab = "Replications",
-      main = sprintf("Sampling Distribution (%d Converged Preview Reps)", length(ests)),
+      main = sprintf("Focal Estimates (%d Preview Reps)", length(ests)),
+      cex.main = 0.95,
       bty = "l"
     )
     graphics::abline(h = graphics::axTicks(2), col = grid_col, lty = 3)
