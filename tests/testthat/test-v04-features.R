@@ -29,7 +29,7 @@ test_that("longitudinal_growth IR v1.2.0 builds, round-trips JSON/YAML, diffs, a
   )
 
   expect_true(is_valid_spec_ir(sp))
-  expect_equal(sp$schema_version, "1.2.0")
+  expect_equal(sp$schema_version, "1.3.0")
   expect_equal(sp$hierarchy$time_points, 5L)
   expect_equal(sp$hierarchy$cluster_size, 5L)
   expect_equal(sp$hierarchy$time_spacing, c(0, 1, 2, 4, 6))

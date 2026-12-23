@@ -35,6 +35,7 @@ new_spec_ir(
 \item{tags}{Optional character vector of descriptive tags.}
 
 \item{hierarchy}{Optional named list specifying data hierarchy (\code{levels}, \code{n_obs},
+\code{n_superclusters}, \code{supercluster_name}, \code{icc_l3}, \code{supercluster_intercept_sd},
 \code{n_clusters}, \code{cluster_size}, \code{cluster_name}, \code{unit_name}, \code{icc}).}
 
 \item{predictors}{Optional list of predictor specifications (see \code{\link[=spec_predictor]{spec_predictor()}}).}
@@ -60,7 +61,7 @@ and \code{missing_handling}.}
 \item{defaults_rationale}{Optional named list mapping dotted IR paths to plain-language
 explanations of inferred defaults.}
 
-\item{schema_version}{Character schema version (defaults to \code{"1.2.0"}).}
+\item{schema_version}{Character schema version (defaults to \code{"1.3.0"}).}
 
 \item{validate}{Logical; if \code{TRUE} (default), validates the resulting IR with
 \code{\link[=assert_valid_spec_ir]{assert_valid_spec_ir()}}.}

@@ -11,7 +11,8 @@ SPEC_RESERVED_WORDS <- c(
   "do.call", "source", "get", "mget", "assign", "unlink", "file", "library",
   "require", "requireNamespace", "options", "stop", "warning",
   "cluster_id", "unit_id", "row_id", "eta", "mu", "prob_miss",
-  "params", "cfg", "dat", "dat_cc", "results", "Z_l1", "Z_l2"
+  "params", "cfg", "dat", "dat_cc", "results", "Z_l1", "Z_l2", "Z_l3",
+  "supercluster_id", "supercluster_idx", "cluster_super_idx", "n_clusters_total"
 )
 
 # Dangerous symbols strictly forbidden anywhere in compiled R ASTs

@@ -1,10 +1,11 @@
 SPEC_ALLOWED_GRID_PARAMS <- c(
-  "n_obs", "n_clusters", "cluster_size", "icc",
-  "focal_effect", "residual_sd", "missing_rate", "ar1_rho"
+  "n_obs", "n_superclusters", "n_clusters", "cluster_size",
+  "icc", "icc_l3", "focal_effect", "residual_sd", "missing_rate", "ar1_rho"
 )
 
 SPEC_MAX_GRID_CELLS <- 250L
 SPEC_MAX_TOTAL_N <- 1e7
+SPEC_MAX_SUPERCLUSTERS <- 100000L
 SPEC_MAX_CLUSTERS <- 1000000L
 SPEC_MAX_CLUSTER_SIZE <- 100000L
 
@@ -16,7 +17,12 @@ SPEC_ALLOWED_KEYS <- list(
     "simulation", "defaults_rationale"
   ),
   metadata = c("title", "description", "source_prompt", "tags"),
-  hierarchy = c("levels", "n_obs", "n_clusters", "cluster_size", "cluster_size_dist", "cluster_size_sd", "time_points", "time_spacing", "cluster_name", "unit_name", "icc"),
+  hierarchy = c(
+    "levels", "n_obs", "n_superclusters", "supercluster_name",
+    "n_clusters", "cluster_size", "cluster_size_dist", "cluster_size_sd",
+    "time_points", "time_spacing", "cluster_name", "unit_name",
+    "icc", "icc_l3", "supercluster_intercept_sd"
+  ),
   predictor = c("name", "level", "distribution", "mean", "sd", "prob", "min", "max", "centering", "role"),
   outcome = c("name", "family", "link", "residual_sd", "error_dist", "error_df", "error_skew", "ar1_rho"),
   effects = c("intercept", "fixed", "interactions", "focal_predictor", "random"),
@@ -236,9 +242,12 @@ validate_spec_ir <- function(spec, strict = FALSE) {
 
   # 4. Hierarchy
   levels_val <- NA_integer_
+  n_superclusters_val <- NA_integer_
   n_clusters_val <- NA_integer_
   cluster_size_val <- NA_integer_
   icc_val <- NA_real_
+  icc_l3_val <- NA_real_
+  supercluster_name_val <- NULL
   cluster_name_val <- NULL
   unit_name_val <- NULL
 
@@ -247,8 +256,8 @@ validate_spec_ir <- function(spec, strict = FALSE) {
   } else {
     h <- spec$hierarchy
     check_extra_keys(h, SPEC_ALLOWED_KEYS$hierarchy, "hierarchy")
-    if (!is_whole_scalar(h$levels) || !(as.integer(h$levels) %in% c(1L, 2L))) {
-      add_err("hierarchy.levels", "invalid_levels", "schema", "hierarchy$levels must be integer 1 or 2.")
+    if (!is_whole_scalar(h$levels) || !(as.integer(h$levels) %in% c(1L, 2L, 3L))) {
+      add_err("hierarchy.levels", "invalid_levels", "schema", "hierarchy$levels must be integer 1, 2, or 3.")
     } else {
       levels_val <- as.integer(h$levels)
     }
@@ -265,9 +274,36 @@ validate_spec_ir <- function(spec, strict = FALSE) {
         add_err("hierarchy.levels", "design_level_mismatch", "statistical",
                 "design_type 'monte_carlo_lm' requires hierarchy$levels == 1.")
       }
-      if (spec$design_type %in% c("multilevel_sim", "two_level_mlm", "longitudinal_growth") && levels_val != 2L) {
+      if (spec$design_type %in% c("two_level_mlm", "longitudinal_growth") && levels_val != 2L) {
         add_err("hierarchy.levels", "design_level_mismatch", "statistical",
                 sprintf("design_type '%s' requires hierarchy$levels == 2.", spec$design_type))
+      }
+      if (spec$design_type == "multilevel_sim" && !(levels_val %in% c(2L, 3L))) {
+        add_err("hierarchy.levels", "design_level_mismatch", "statistical",
+                "design_type 'multilevel_sim' requires hierarchy$levels == 2 or 3.")
+      }
+      if (spec$design_type == "three_level_mlm" && levels_val != 3L) {
+        add_err("hierarchy.levels", "design_level_mismatch", "statistical",
+                "design_type 'three_level_mlm' requires hierarchy$levels == 3.")
+      }
+    }
+
+    if (!identical(levels_val, 3L) && !is.na(levels_val)) {
+      if (!is.null(h$n_superclusters)) {
+        add_err("hierarchy.n_superclusters", "supercluster_in_lower_level", "statistical",
+                "hierarchy$n_superclusters is only valid for 3-level designs.")
+      }
+      if (!is.null(h$supercluster_name)) {
+        add_err("hierarchy.supercluster_name", "supercluster_in_lower_level", "statistical",
+                "hierarchy$supercluster_name is only valid for 3-level designs.")
+      }
+      if (!is.null(h$icc_l3)) {
+        add_err("hierarchy.icc_l3", "supercluster_in_lower_level", "statistical",
+                "hierarchy$icc_l3 is only valid for 3-level designs.")
+      }
+      if (!is.null(h$supercluster_intercept_sd)) {
+        add_err("hierarchy.supercluster_intercept_sd", "supercluster_in_lower_level", "statistical",
+                "hierarchy$supercluster_intercept_sd is only valid for 3-level designs.")
       }
     }
 
@@ -291,31 +327,66 @@ validate_spec_ir <- function(spec, strict = FALSE) {
         add_err("hierarchy.cluster_size_sd", "unbalanced_in_single_level", "statistical",
                 "1-level design cannot specify hierarchy$cluster_size_sd.")
       }
-    } else if (identical(levels_val, 2L)) {
-      if (!is_whole_scalar(h$n_clusters) || as.numeric(h$n_clusters) < 3) {
+    } else if (levels_val %in% c(2L, 3L)) {
+      is_l3 <- identical(levels_val, 3L)
+      if (is_l3) {
+        if (!is_whole_scalar(h$n_superclusters) || as.numeric(h$n_superclusters) < 3) {
+          add_err("hierarchy.n_superclusters", "invalid_n_superclusters", "statistical",
+                  "3-level design requires integer hierarchy$n_superclusters >= 3.")
+        } else if (as.numeric(h$n_superclusters) > SPEC_MAX_SUPERCLUSTERS) {
+          add_err("hierarchy.n_superclusters", "n_superclusters_exceeds_limit", "statistical",
+                  sprintf("hierarchy$n_superclusters exceeds safety maximum of %d superclusters.", SPEC_MAX_SUPERCLUSTERS))
+        } else {
+          n_superclusters_val <- as.integer(h$n_superclusters)
+        }
+        if (!is_valid_r_ident(h$supercluster_name)) {
+          add_err("hierarchy.supercluster_name", "invalid_identifier", "schema",
+                  "3-level design requires hierarchy$supercluster_name to be a valid pure-ASCII non-reserved R identifier.")
+        } else {
+          supercluster_name_val <- h$supercluster_name
+        }
+      }
+
+      min_cl <- if (is_l3) 2 else 3
+      if (!is_whole_scalar(h$n_clusters) || as.numeric(h$n_clusters) < min_cl) {
         add_err("hierarchy.n_clusters", "invalid_n_clusters", "statistical",
-                "2-level design requires integer hierarchy$n_clusters >= 3.")
+                sprintf("%d-level design requires integer hierarchy$n_clusters >= %d.", levels_val, min_cl))
       } else if (as.numeric(h$n_clusters) > SPEC_MAX_CLUSTERS) {
         add_err("hierarchy.n_clusters", "n_clusters_exceeds_limit", "statistical",
                 sprintf("hierarchy$n_clusters exceeds safety maximum of %d clusters.", SPEC_MAX_CLUSTERS))
       } else {
         n_clusters_val <- as.integer(h$n_clusters)
       }
+      if (is_l3 && !is.na(n_superclusters_val) && !is.na(n_clusters_val) &&
+          (as.numeric(n_superclusters_val) * as.numeric(n_clusters_val) > SPEC_MAX_CLUSTERS)) {
+        add_err("hierarchy.n_clusters", "n_clusters_exceeds_limit", "statistical",
+                sprintf("Total level-2 clusters (n_superclusters * n_clusters = %.0f) exceeds safety maximum of %d.",
+                        as.numeric(n_superclusters_val) * as.numeric(n_clusters_val), SPEC_MAX_CLUSTERS))
+      }
+
       if (!is_whole_scalar(h$cluster_size) || as.numeric(h$cluster_size) < 2) {
         add_err("hierarchy.cluster_size", "invalid_cluster_size", "statistical",
-                "2-level design requires integer hierarchy$cluster_size >= 2.")
+                sprintf("%d-level design requires integer hierarchy$cluster_size >= 2.", levels_val))
       } else if (as.numeric(h$cluster_size) > SPEC_MAX_CLUSTER_SIZE) {
         add_err("hierarchy.cluster_size", "cluster_size_exceeds_limit", "statistical",
                 sprintf("hierarchy$cluster_size exceeds safety maximum of %d units per cluster.", SPEC_MAX_CLUSTER_SIZE))
       } else {
         cluster_size_val <- as.integer(h$cluster_size)
       }
-      if (!is.na(n_clusters_val) && !is.na(cluster_size_val) &&
-          (as.numeric(n_clusters_val) * as.numeric(cluster_size_val) > SPEC_MAX_TOTAL_N)) {
-        add_err("hierarchy", "total_n_exceeds_limit", "statistical",
-                sprintf("Total implied sample size (n_clusters * cluster_size = %.0f) exceeds safety maximum of %.0f observations.",
-                        as.numeric(n_clusters_val) * as.numeric(cluster_size_val), SPEC_MAX_TOTAL_N))
+
+      total_n_check <- if (is_l3 && !is.na(n_superclusters_val) && !is.na(n_clusters_val) && !is.na(cluster_size_val)) {
+        as.numeric(n_superclusters_val) * as.numeric(n_clusters_val) * as.numeric(cluster_size_val)
+      } else if (!is_l3 && !is.na(n_clusters_val) && !is.na(cluster_size_val)) {
+        as.numeric(n_clusters_val) * as.numeric(cluster_size_val)
+      } else {
+        NA_real_
       }
+      if (is.finite(total_n_check) && total_n_check > SPEC_MAX_TOTAL_N) {
+        add_err("hierarchy", "total_n_exceeds_limit", "statistical",
+                sprintf("Total implied sample size (%.0f) exceeds safety maximum of %.0f observations.",
+                        total_n_check, SPEC_MAX_TOTAL_N))
+      }
+
       cs_dist <- h$cluster_size_dist %||% "fixed"
       if (!is_chr_scalar(cs_dist) || !(cs_dist %in% c("fixed", "normal", "poisson"))) {
         add_err("hierarchy.cluster_size_dist", "invalid_cluster_size_dist", "schema",
@@ -338,15 +409,44 @@ validate_spec_ir <- function(spec, strict = FALSE) {
       }
       if (!is_valid_r_ident(h$cluster_name)) {
         add_err("hierarchy.cluster_name", "invalid_identifier", "schema",
-                "2-level design requires hierarchy$cluster_name to be a valid pure-ASCII non-reserved R identifier.")
+                sprintf("%d-level design requires hierarchy$cluster_name to be a valid pure-ASCII non-reserved R identifier.", levels_val))
       } else {
         cluster_name_val <- h$cluster_name
       }
+      if (is_l3 && !is.null(supercluster_name_val) && !is.null(cluster_name_val) &&
+          identical(supercluster_name_val, cluster_name_val)) {
+        add_err("hierarchy.supercluster_name", "name_collision", "schema",
+                sprintf("hierarchy$supercluster_name ('%s') collides with hierarchy$cluster_name.", supercluster_name_val))
+      }
+      if (is_l3 && !is.null(supercluster_name_val) && !is.null(unit_name_val) &&
+          identical(supercluster_name_val, unit_name_val)) {
+        add_err("hierarchy.supercluster_name", "name_collision", "schema",
+                sprintf("hierarchy$supercluster_name ('%s') collides with hierarchy$unit_name.", supercluster_name_val))
+      }
+
       if (!is_num_scalar(h$icc) || h$icc < 0 || h$icc >= 1) {
         add_err("hierarchy.icc", "invalid_icc", "statistical",
-                "2-level design requires finite hierarchy$icc in [0, 1).")
+                sprintf("%d-level design requires finite hierarchy$icc in [0, 1).", levels_val))
       } else {
         icc_val <- as.numeric(h$icc)
+      }
+      if (is_l3) {
+        if (!is_num_scalar(h$icc_l3) || h$icc_l3 < 0 || h$icc_l3 >= 1) {
+          add_err("hierarchy.icc_l3", "invalid_icc_l3", "statistical",
+                  "3-level design requires finite hierarchy$icc_l3 in [0, 1).")
+        } else {
+          icc_l3_val <- as.numeric(h$icc_l3)
+          if (!is.na(icc_val) && (icc_val + icc_l3_val) >= 1) {
+            add_err("hierarchy.icc_l3", "icc_sum_exceeds_one", "statistical",
+                    sprintf("Combined intraclass correlations (icc + icc_l3 = %.3f) must be strictly < 1.", icc_val + icc_l3_val))
+          }
+        }
+        if (!is.null(h$supercluster_intercept_sd)) {
+          if (!is_num_scalar(h$supercluster_intercept_sd) || h$supercluster_intercept_sd < 0) {
+            add_err("hierarchy.supercluster_intercept_sd", "invalid_supercluster_intercept_sd", "statistical",
+                    "hierarchy$supercluster_intercept_sd must be a non-negative finite numeric scalar.")
+          }
+        }
       }
 
       # Longitudinal time_points & time_spacing guardrails
@@ -405,9 +505,9 @@ validate_spec_ir <- function(spec, strict = FALSE) {
         pred_names <- c(pred_names, p$name)
       }
 
-      if (!is_whole_scalar(p$level) || !(as.integer(p$level) %in% c(1L, 2L))) {
+      if (!is_whole_scalar(p$level) || !(as.integer(p$level) %in% c(1L, 2L, 3L))) {
         add_err(paste0(p_path, ".level"), "invalid_predictor_level", "schema",
-                "Predictor level must be integer 1 or 2.")
+                "Predictor level must be integer 1, 2, or 3.")
         pred_levels <- c(pred_levels, NA_integer_)
       } else {
         pl <- as.integer(p$level)
@@ -455,9 +555,9 @@ validate_spec_ir <- function(spec, strict = FALSE) {
         add_err(paste0(p_path, ".centering"), "invalid_centering", "schema",
                 "Predictor centering must be 'none', 'grand_mean', or 'group_mean'.")
       } else if (p$centering == "group_mean") {
-        if (!identical(levels_val, 2L) || !identical(as.integer(p$level %||% 0L), 1L)) {
+        if (!(levels_val %in% c(2L, 3L)) || !identical(as.integer(p$level %||% 0L), 1L)) {
           add_err(paste0(p_path, ".centering"), "invalid_group_mean_centering", "statistical",
-                  sprintf("Predictor '%s' cannot use 'group_mean' centering unless hierarchy$levels == 2 and predictor level == 1.", p$name %||% i))
+                  sprintf("Predictor '%s' cannot use 'group_mean' centering unless hierarchy$levels >= 2 and predictor level == 1.", p$name %||% i))
         }
       }
 
@@ -524,11 +624,19 @@ validate_spec_ir <- function(spec, strict = FALSE) {
         add_err("outcome.name", "name_collision", "schema",
                 sprintf("outcome$name ('%s') collides with hierarchy$cluster_name.", out_name))
       }
+      if (!is.null(supercluster_name_val) && identical(out_name, supercluster_name_val)) {
+        add_err("outcome.name", "name_collision", "schema",
+                sprintf("outcome$name ('%s') collides with hierarchy$supercluster_name.", out_name))
+      }
     }
 
     if (!is.null(cluster_name_val) && cluster_name_val %in% pred_names) {
       add_err("hierarchy.cluster_name", "name_collision", "schema",
               sprintf("hierarchy$cluster_name ('%s') collides with a predictor name.", cluster_name_val))
+    }
+    if (!is.null(supercluster_name_val) && supercluster_name_val %in% pred_names) {
+      add_err("hierarchy.supercluster_name", "name_collision", "schema",
+              sprintf("hierarchy$supercluster_name ('%s') collides with a predictor name.", supercluster_name_val))
     }
 
     if (!is_chr_scalar(o$family) || !(o$family %in% c("gaussian", "binomial", "poisson"))) {
@@ -712,23 +820,53 @@ validate_spec_ir <- function(spec, strict = FALSE) {
           add_err("effects.random.corr_matrix", "corr_matrix_in_single_level", "statistical",
                   "1-level design cannot specify a random-effects correlation matrix.")
         }
-      } else if (identical(levels_val, 2L)) {
-        if (!is.na(icc_val) && icc_val > 0 && identical(r$intercept, FALSE)) {
+      } else if (levels_val %in% c(2L, 3L)) {
+        is_l3 <- identical(levels_val, 3L)
+        if ((!is.na(icc_val) && icc_val > 0 || (is_l3 && !is.na(icc_l3_val) && icc_l3_val > 0)) &&
+            identical(r$intercept, FALSE)) {
           add_err("effects.random.intercept", "icc_requires_random_intercept", "statistical",
-                  "2-level design with ICC > 0 requires effects$random$intercept = TRUE.")
+                  sprintf("%d-level design with positive ICC requires effects$random$intercept = TRUE.", levels_val))
         }
         if (!is.null(r$intercept_sd)) {
           if (!is_num_scalar(r$intercept_sd) || r$intercept_sd < 0) {
             add_err("effects.random.intercept_sd", "invalid_intercept_sd", "statistical",
                     "effects$random$intercept_sd must be a non-negative finite numeric scalar.")
-          } else if (!is.na(icc_val) && !is.na(out_family)) {
+          } else if (!is.na(icc_val) && !is.na(out_family) && (!is_l3 || !is.na(icc_l3_val))) {
             l1_var <- outcome_level1_variance(spec$outcome)
-            implied_icc <- (r$intercept_sd^2) / (r$intercept_sd^2 + l1_var)
+            v3_cur <- if (is_l3) {
+              if (is_num_scalar(spec$hierarchy$supercluster_intercept_sd) && spec$hierarchy$supercluster_intercept_sd >= 0) {
+                spec$hierarchy$supercluster_intercept_sd^2
+              } else if ((icc_val + icc_l3_val) < 1) {
+                l1_var * icc_l3_val / (1 - icc_val - icc_l3_val)
+              } else {
+                0
+              }
+            } else {
+              0
+            }
+            implied_icc <- (r$intercept_sd^2) / (r$intercept_sd^2 + l1_var + v3_cur)
             if (abs(implied_icc - icc_val) > 1e-2) {
               add_err("effects.random.intercept_sd", "intercept_sd_icc_mismatch", "statistical",
                       sprintf("effects$random$intercept_sd (implied ICC = %.3f) conflicts with hierarchy$icc (%.3f).",
                               implied_icc, icc_val))
             }
+          }
+        }
+        if (is_l3 && !is.null(spec$hierarchy$supercluster_intercept_sd) &&
+            is_num_scalar(spec$hierarchy$supercluster_intercept_sd) && spec$hierarchy$supercluster_intercept_sd >= 0 &&
+            !is.na(icc_val) && !is.na(icc_l3_val) && !is.na(out_family) && (icc_val + icc_l3_val) < 1) {
+          l1_var <- outcome_level1_variance(spec$outcome)
+          v2_cur <- if (is_num_scalar(r$intercept_sd) && r$intercept_sd >= 0) {
+            r$intercept_sd^2
+          } else {
+            l1_var * icc_val / (1 - icc_val - icc_l3_val)
+          }
+          v3_spec <- spec$hierarchy$supercluster_intercept_sd^2
+          implied_icc3 <- v3_spec / (l1_var + v2_cur + v3_spec)
+          if (abs(implied_icc3 - icc_l3_val) > 1e-2) {
+            add_err("hierarchy.supercluster_intercept_sd", "supercluster_intercept_sd_icc_mismatch", "statistical",
+                    sprintf("hierarchy$supercluster_intercept_sd (implied ICC_L3 = %.3f) conflicts with hierarchy$icc_l3 (%.3f).",
+                            implied_icc3, icc_l3_val))
           }
         }
 
@@ -749,7 +887,7 @@ validate_spec_ir <- function(spec, strict = FALSE) {
               slope_preds <- c(slope_preds, sl$predictor)
               if (!identical(as.integer(pred_level_map[[sl$predictor]]), 1L)) {
                 add_err(paste0(s_path, ".predictor"), "random_slope_level2_unidentifiable", "statistical",
-                        sprintf("Random slope on '%s' is unidentifiable: level-2 cluster-constant predictors cannot have random slopes across clusters.", sl$predictor))
+                        sprintf("Random slope on '%s' is unidentifiable: higher-level cluster-constant predictors cannot have random slopes across clusters.", sl$predictor))
               }
             }
             if (!is_num_scalar(sl$sd) || sl$sd <= 0) {
@@ -771,14 +909,25 @@ validate_spec_ir <- function(spec, strict = FALSE) {
                     sprintf("Model has %d random effect(s) per cluster, requiring cluster_size > %d (got %d) for identifiability.",
                             q_rand, q_rand, cluster_size_val))
           }
-          if (!is.na(n_clusters_val) && n_clusters_val <= q_rand) {
-            add_err("hierarchy.n_clusters", "insufficient_clusters_for_random_effects", "statistical",
-                    sprintf("Model has %d random effect(s), requiring n_clusters > %d (got %d).",
-                            q_rand, q_rand, n_clusters_val))
+          total_cl_val <- if (is_l3 && !is.na(n_superclusters_val) && !is.na(n_clusters_val)) {
+            as.numeric(n_superclusters_val) * as.numeric(n_clusters_val)
+          } else if (!is_l3 && !is.na(n_clusters_val)) {
+            as.numeric(n_clusters_val)
+          } else {
+            NA_real_
           }
-          if (!is.na(n_clusters_val) && n_clusters_val < 10L) {
+          if (is.finite(total_cl_val) && total_cl_val <= q_rand) {
+            add_err("hierarchy.n_clusters", "insufficient_clusters_for_random_effects", "statistical",
+                    sprintf("Model has %d random effect(s), requiring total level-2 clusters > %d (got %.0f).",
+                            q_rand, q_rand, total_cl_val))
+          }
+          if (!is_l3 && !is.na(n_clusters_val) && n_clusters_val < 10L) {
             add_warn("hierarchy.n_clusters", "few_clusters_warning", "statistical",
                      sprintf("Only %d clusters specified; variance component estimates may be unstable with fewer than 10 clusters.", n_clusters_val))
+          }
+          if (is_l3 && !is.na(n_superclusters_val) && n_superclusters_val < 10L) {
+            add_warn("hierarchy.n_superclusters", "few_superclusters_warning", "statistical",
+                     sprintf("Only %d superclusters specified; level-3 variance component estimates may be unstable with fewer than 10 superclusters.", n_superclusters_val))
           }
         }
 
@@ -865,21 +1014,21 @@ validate_spec_ir <- function(spec, strict = FALSE) {
         add_err("estimator.engine", "estimator_incompatible", "statistical",
                 sprintf("1-level %s model requires 'glm', not '%s'.", out_family, est$engine))
       }
-      if (levels_val == 2L && q_rand > 0L && out_family == "gaussian" && est$engine != "lmer") {
+      if ((levels_val %in% c(2L, 3L)) && q_rand > 0L && out_family == "gaussian" && est$engine != "lmer") {
         add_err("estimator.engine", "estimator_incompatible", "statistical",
-                sprintf("2-level Gaussian model with random effects requires 'lmer', not '%s'.", est$engine))
+                sprintf("%d-level Gaussian model with random effects requires 'lmer', not '%s'.", levels_val, est$engine))
       }
-      if (levels_val == 2L && q_rand > 0L && out_family != "gaussian" && est$engine != "glmer") {
+      if ((levels_val %in% c(2L, 3L)) && q_rand > 0L && out_family != "gaussian" && est$engine != "glmer") {
         add_err("estimator.engine", "estimator_incompatible", "statistical",
-                sprintf("2-level %s model with random effects requires 'glmer', not '%s'.", out_family, est$engine))
+                sprintf("%d-level %s model with random effects requires 'glmer', not '%s'.", levels_val, out_family, est$engine))
       }
-      if (levels_val == 2L && q_rand == 0L && out_family == "gaussian" && !(est$engine %in% c("lm", "glm"))) {
+      if ((levels_val %in% c(2L, 3L)) && q_rand == 0L && out_family == "gaussian" && !(est$engine %in% c("lm", "glm"))) {
         add_err("estimator.engine", "mixed_engine_requires_random_effects", "statistical",
-                sprintf("2-level Gaussian model with zero random effects requires 'lm' or 'glm', not '%s'.", est$engine))
+                sprintf("%d-level Gaussian model with zero random effects requires 'lm' or 'glm', not '%s'.", levels_val, est$engine))
       }
-      if (levels_val == 2L && q_rand == 0L && out_family != "gaussian" && est$engine != "glm") {
+      if ((levels_val %in% c(2L, 3L)) && q_rand == 0L && out_family != "gaussian" && est$engine != "glm") {
         add_err("estimator.engine", "mixed_engine_requires_random_effects", "statistical",
-                sprintf("2-level %s model with zero random effects requires 'glm', not '%s'.", out_family, est$engine))
+                sprintf("%d-level %s model with zero random effects requires 'glm', not '%s'.", levels_val, out_family, est$engine))
       }
     }
 
@@ -949,16 +1098,26 @@ validate_spec_ir <- function(spec, strict = FALSE) {
               add_err(gpath, "grid_value_out_of_bounds", "statistical",
                       sprintf("All 'n_obs' grid values must be integers in [5, %.0f].", SPEC_MAX_TOTAL_N))
             }
-          } else if (gn == "n_clusters") {
-            if (!identical(levels_val, 2L)) {
-              add_err(gpath, "grid_param_inapplicable", "statistical", "Grid parameter 'n_clusters' applies only to 2-level designs.")
-            } else if (any(vals != floor(vals) | vals < max(3L, q_rand + 1L) | vals > SPEC_MAX_CLUSTERS)) {
+          } else if (gn == "n_superclusters") {
+            if (!identical(levels_val, 3L)) {
+              add_err(gpath, "grid_param_inapplicable", "statistical", "Grid parameter 'n_superclusters' applies only to 3-level designs.")
+            } else if (any(vals != floor(vals) | vals < 3L | vals > SPEC_MAX_SUPERCLUSTERS)) {
               add_err(gpath, "grid_value_out_of_bounds", "statistical",
-                      sprintf("All 'n_clusters' grid values must be integers in [%d, %d].", max(3L, q_rand + 1L), SPEC_MAX_CLUSTERS))
+                      sprintf("All 'n_superclusters' grid values must be integers in [3, %d].", SPEC_MAX_SUPERCLUSTERS))
+            }
+          } else if (gn == "n_clusters") {
+            if (!(levels_val %in% c(2L, 3L))) {
+              add_err(gpath, "grid_param_inapplicable", "statistical", "Grid parameter 'n_clusters' applies only to 2-level or 3-level designs.")
+            } else {
+              min_cl_g <- if (identical(levels_val, 3L)) 2L else max(3L, q_rand + 1L)
+              if (any(vals != floor(vals) | vals < min_cl_g | vals > SPEC_MAX_CLUSTERS)) {
+                add_err(gpath, "grid_value_out_of_bounds", "statistical",
+                        sprintf("All 'n_clusters' grid values must be integers in [%d, %d].", min_cl_g, SPEC_MAX_CLUSTERS))
+              }
             }
           } else if (gn == "cluster_size") {
-            if (!identical(levels_val, 2L)) {
-              add_err(gpath, "grid_param_inapplicable", "statistical", "Grid parameter 'cluster_size' applies only to 2-level designs.")
+            if (!(levels_val %in% c(2L, 3L))) {
+              add_err(gpath, "grid_param_inapplicable", "statistical", "Grid parameter 'cluster_size' applies only to 2-level or 3-level designs.")
             } else if (identical(spec$design_type, "longitudinal_growth")) {
               add_err(gpath, "grid_param_inapplicable", "statistical",
                       "Grid parameter 'cluster_size' is not supported for longitudinal_growth designs with fixed time_spacing.")
@@ -967,10 +1126,40 @@ validate_spec_ir <- function(spec, strict = FALSE) {
                       sprintf("All 'cluster_size' grid values must be integers in [%d, %d] for identifiability.", max(2L, q_rand + 1L), SPEC_MAX_CLUSTER_SIZE))
             }
           } else if (gn == "icc") {
-            if (!identical(levels_val, 2L)) {
-              add_err(gpath, "grid_param_inapplicable", "statistical", "Grid parameter 'icc' applies only to 2-level designs.")
+            if (!(levels_val %in% c(2L, 3L))) {
+              add_err(gpath, "grid_param_inapplicable", "statistical", "Grid parameter 'icc' applies only to 2-level or 3-level designs.")
             } else if (any(vals < 0 | vals >= 1)) {
               add_err(gpath, "grid_value_out_of_bounds", "statistical", "All 'icc' grid values must lie in [0, 1).")
+            } else if (identical(levels_val, 3L)) {
+              l3_max <- if (!is.null(pg$icc_l3) && is.numeric(pg$icc_l3) && all(is.finite(pg$icc_l3))) {
+                max(pg$icc_l3)
+              } else if (!is.na(icc_l3_val)) {
+                icc_l3_val
+              } else {
+                0
+              }
+              if (max(vals) + l3_max >= 1) {
+                add_err(gpath, "icc_sum_exceeds_one", "statistical",
+                        "Maximum 'icc' grid value plus level-3 ICC must be strictly < 1.")
+              }
+            }
+          } else if (gn == "icc_l3") {
+            if (!identical(levels_val, 3L)) {
+              add_err(gpath, "grid_param_inapplicable", "statistical", "Grid parameter 'icc_l3' applies only to 3-level designs.")
+            } else if (any(vals < 0 | vals >= 1)) {
+              add_err(gpath, "grid_value_out_of_bounds", "statistical", "All 'icc_l3' grid values must lie in [0, 1).")
+            } else {
+              l2_max <- if (!is.null(pg$icc) && is.numeric(pg$icc) && all(is.finite(pg$icc))) {
+                max(pg$icc)
+              } else if (!is.na(icc_val)) {
+                icc_val
+              } else {
+                0
+              }
+              if (max(vals) + l2_max >= 1) {
+                add_err(gpath, "icc_sum_exceeds_one", "statistical",
+                        "Maximum 'icc_l3' grid value plus level-2 ICC must be strictly < 1.")
+              }
             }
           } else if (gn == "residual_sd") {
             if (!identical(out_family, "gaussian")) {

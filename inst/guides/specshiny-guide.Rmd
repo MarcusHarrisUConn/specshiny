@@ -1,6 +1,6 @@
 ---
 title: "specshiny: Neuro-Symbolic Specification & Dynamic Shiny UI Architecture Guide"
-subtitle: "Practitioner Reference & Field Guide (v0.6.0)"
+subtitle: "Practitioner Reference & Field Guide (v0.7.0)"
 author: "Marcus Harris"
 date: "2026"
 output:
@@ -33,7 +33,7 @@ language-model output:
 [Plain-English Prompt / Refinements]
         |
         v  Pluggable Translator (translator_rule / translator_openai / translator_ollama)
-[Typed Specification IR: spec_ir v1.2.0 (YAML / JSON)]
+[Typed Specification IR: spec_ir v1.3.0 (YAML / JSON)]
         |
         v  Pure-R Schema & Statistical Sanity Validator (validate_spec_ir)
         +----------------------------------------------+
@@ -66,11 +66,11 @@ language-model output:
    LaTeX directives (`\write18`, `\input`, `\immediate`), and escapes HTML
    angle brackets.
 
-# Specification Grammar (`spec_ir` v1.2.0) Cheat Sheet
+# Specification Grammar (`spec_ir` v1.3.0) Cheat Sheet
 
 | Section | Core Fields | Guardrails Enforced |
 | :--- | :--- | :--- |
-| `hierarchy` | `levels` (1 or 2), `n_obs`, `n_clusters`, `cluster_size`, `cluster_size_dist` (`fixed`/`normal`/`poisson`), `cluster_size_sd`, `time_points`, `time_spacing`, `icc` | `n_obs >= 5`; `n_clusters >= 3`; `cluster_size > q_rand`; `time_points >= 3` with strictly increasing `time_spacing`; `icc` in `[0, 1)` |
+| `hierarchy` | `levels` (1, 2, or 3), `n_obs`, `n_superclusters`, `supercluster_name`, `n_clusters`, `cluster_size`, `cluster_size_dist` (`fixed`/`normal`/`poisson`), `cluster_size_sd`, `time_points`, `time_spacing`, `icc`, `icc_l3` | `n_obs >= 5`; `n_superclusters >= 3`; `n_clusters >= 2` (3-level) or `>= 3` (2-level); `cluster_size > q_rand`; `time_points >= 3` with strictly increasing `time_spacing`; `icc` and `icc_l3` in `[0, 1)` with `icc + icc_l3 < 1` |
 | `predictors` | `name`, `level`, `distribution` (`normal`/`binary`/`uniform`/`time`), `centering`, `role` + optional `predictor_corr` | Pure ASCII identifiers; unique names; `sd > 0`; `0 < prob < 1`; `min < max`; `time` level-1 longitudinal only; PD same-level `predictor_corr` |
 | `outcome` | `name`, `family` (`gaussian`/`binomial`/`poisson`), `link`, `residual_sd`, `error_dist` (`normal`/`t`/`skewed`), `error_df`, `error_skew`, `ar1_rho` | Valid family-link pair; `residual_sd > 0`; `error_df > 2`; `error_skew` in `[-4, 4] \ {0}`; `abs(ar1_rho) < 0.95` (longitudinal Gaussian) |
 | `effects` | `intercept`, `fixed`, `interactions` (`spec_interaction()`), `focal_predictor`, `random` (`intercept`, `slopes`, `corr_matrix`) | Level-1 predictors only for random slopes; PD `corr_matrix`; distinct interaction terms |
@@ -121,18 +121,21 @@ ver$valid
 unlink(bdir, recursive = TRUE)
 ```
 
-## 4. Longitudinal Growth Curves, Design Comparisons & Templates
+## 4. 3-Level Nested MLMs, Longitudinal Growth, Design Comparisons & Templates
 
-`specshiny` v0.4.0 adds longitudinal growth modeling with stationary within-subject
-AR(1) errors and monotone dropout, side-by-side design comparison via
-`compare_specs()`, and an AST-gated domain template registry:
+`specshiny` v0.7.0 extends the IR grammar to v1.3.0 with 3-level nested
+multilevel designs (`three_level_mlm`, e.g., districts, schools, and students
+with `icc_l3`), Poisson count mixed-model templates (`poisson_count_mlm`),
+side-by-side design comparison via `compare_specs()`, and an AST-gated domain
+template registry:
 
 ```{r v04-guide-demo}
 s_ols  <- use_spec_template("factorial_ols", n_obs = 400L)
 s_crt  <- use_spec_template("cluster_rct", n_clusters = 40L, cluster_size = 10L)
+s_l3   <- use_spec_template("three_level_mlm", n_superclusters = 10L, n_clusters = 4L, cluster_size = 10L)
 s_long <- use_spec_template("longitudinal_growth_ar1", n_clusters = 80L, ar1_rho = 0.50)
 
-cmp <- compare_specs(ols = s_ols, crt = s_crt, growth = s_long)
+cmp <- compare_specs(ols = s_ols, crt = s_crt, three_level = s_l3, growth = s_long)
 as.data.frame(cmp)[, c("scenario", "total_n", "icc", "deff", "n_eff", "ar1_rho")]
 list_spec_templates()[, c("name", "category", "design_type", "estimator")]
 ```
@@ -149,8 +152,10 @@ objects (`spec_rv` and `last_diff_rv`) plus a `spec_history()` stack:
   `bslib` widgets, loop-free bidirectional sync, undo/redo buttons, visual
   diff badges, and inline guardrail alerts.
 - `mod_spec_preview_ui()` / `mod_spec_preview_server()`: live mathematical
-  equations, YAML/JSON IR, AST-verified R script, budget-capped quick preview
-  runner (`max_preview_reps`, `max_preview_n`, `max_preview_seconds`), Quarto
-  `.qmd` report, and download handlers.
+  equations, YAML/JSON IR, AST-verified R script with live safety badge,
+  budget-capped quick preview runner (`max_preview_reps`, `max_preview_n`,
+  `max_preview_seconds`) with 4-card KPI strip and adaptive Light/Dark base
+  plots, one-click `.zip` study bundle export, expandable `slurmpilot` HPC
+  handoff snippet, Quarto `.qmd` report, and download handlers.
 
 Launch the bundled flagship demo interactively with `run_specshiny_demo()`.

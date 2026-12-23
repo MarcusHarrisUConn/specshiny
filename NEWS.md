@@ -1,3 +1,24 @@
+# specshiny 0.7.0
+
+## Interactive Preview Plots, KPI Strip & One-Click Study Bundle (.zip)
+
+* Upgraded `mod_spec_preview_ui()` and `mod_spec_preview_server()` (`R/mod-preview.R`) with:
+  - A responsive 4-card preview KPI strip (`Empirical Power`, `Mean Estimate`, `Bias`, and `95% CI Coverage` with convergence counts).
+  - Adaptive Light/Dark `shiny::plotOutput()` powered by pure base `graphics` (zero external plotting dependency, synced reactively to `bslib::input_dark_mode()` in `specshiny_demo_app()`): renders an **Empirical Power Curve** with an 80% target reference line across up to 3 budget-capped levels of the primary `parameter_grid` sweep axis when active, or a **Sampling Distribution of Focal Estimates** with true-effect and preview-mean reference lines for single-cell previews.
+  - A one-click **Download Study Bundle (.zip)** handler exporting `spec.yaml`, `simulation.R`, `report.qmd`, and `bundle_manifest.json` via `export_spec_bundle()` inside `tempdir()` with full cleanup.
+  - A live static **AST Safety Verification** badge (`verify_compiled_r_ast()`) and an expandable **HPC Offload (`slurmpilot`) Handoff Snippet** tailored to the active specification.
+
+## 3-Level Nested Multilevel Models (IR v1.3.0) & Poisson Count Mixed Model
+
+* Extended the typed specification IR to `"1.3.0"` (with backward-compatible chained migration `"1.0.0" -> "1.1.0" -> "1.2.0" -> "1.3.0"` in `migrate_spec_ir()` and updated bundled JSON schema `inst/schema/spec_ir_v1.json`) to support 3-level nested designs (`design_type = "three_level_mlm"`, `hierarchy$levels = 3L`, `n_superclusters`, `supercluster_name`, `icc_l3`, and `supercluster_intercept_sd`).
+* Exported `spec_implied_supercluster_sd()` and wired 3-level variance decomposition, identifiability and `icc + icc_l3 < 1` guardrails, level-3 predictors, `n_superclusters` and `icc_l3` parameter-grid sweeps, LaTeX and `lme4` formula synthesis, dynamic UI controls, 3-level nested Kish/Hedges design effect in `compare_specs()`, natural-language parsing and refinement (`translator_rule()`, `refine_spec()`, `answer_clarifications()`), AST-verified R script compilation (`compile_r_script()`), Quarto reporting (`compile_quarto_report()`), and interactive preview execution (`run_spec_preview_sim()`).
+* Added two built-in study presets and domain templates to both `spec_presets()` and `list_spec_templates()`: `three_level_mlm` (3-level nested district, school, student power study) and `poisson_count_mlm` (2-level Poisson log-link count mixed model).
+
+## UI Polish & CRAN Hygiene
+
+* Hardened `specshiny_demo_app()` navbar overflow and flex rules so the top-right `Light / Dark` pill stays cleanly within the viewport without horizontal clipping at `1440px` and narrower widths.
+* Added base R packages `graphics` and `grDevices` to `Imports` for the adaptive preview plots (zero new external dependencies).
+
 # specshiny 0.6.0
 
 * Added package hex logo (`man/figures/logo.png`), live GitHub Actions CI/pkgdown/MIT badges, and Quantitative Research Suite cross-links to `README.md`.

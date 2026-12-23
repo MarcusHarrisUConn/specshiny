@@ -20,7 +20,7 @@ spec_predictor(
 \arguments{
 \item{name}{Character scalar giving a valid R identifier for the predictor.}
 
-\item{level}{Integer scalar (\code{1L} or \code{2L}) indicating the hierarchy level.}
+\item{level}{Integer scalar (\code{1L}, \code{2L}, or \code{3L}) indicating the hierarchy level.}
 
 \item{distribution}{One of \code{"normal"}, \code{"binary"}, \code{"uniform"}, or \code{"time"}
 (for wave-indexed longitudinal time predictors).}

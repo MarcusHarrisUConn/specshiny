@@ -13,13 +13,16 @@ Deterministically
 Eldridge
 HPC
 HTTPS
+Handoff
 ICCs
 IRB
 Interop
+KPI
 Kish
 LLM
 LLMs
 MCAR
+MLMs
 NL
 Neuro
 Ollama
@@ -60,6 +63,7 @@ deserialized
 deterministically
 frac
 frontmatter
+handoff
 homoglyphs
 interoperable
 invariants
@@ -69,6 +73,7 @@ loopback
 losslessly
 marcusharrisphd
 mathrm
+navbar
 neuro
 pkgdown
 plaintext
@@ -76,11 +81,13 @@ pluggable
 pre
 qquad
 rcapsule
+reactively
 reactives
 runnable
 sanitization
 slurmpilot
 statci
+supercluster
 sweepable
 symlink
 symlinked

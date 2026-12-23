@@ -226,27 +226,52 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
   }
 
   # --- 1. Hierarchy & Design Type ---
-  cluster_nouns <- c("schools?", "clusters?", "hospitals?", "clinics?", "classrooms?", "groups?", "teams?", "sites?", "wards?", "centers?", "centres?", "classes?")
-  unit_nouns <- c("students?", "patients?", "participants?", "subjects?", "individuals?", "observations?", "pupils?", "employees?", "respondents?", "units?", "children")
+  supercluster_nouns <- c(
+    "districts?", "regions?", "states?", "countries?", "systems?",
+    "networks?", "provinces?", "organizations?", "organisations?", "superclusters?"
+  )
+  cluster_nouns <- c(
+    "schools?", "clusters?", "hospitals?", "clinics?", "classrooms?",
+    "groups?", "teams?", "sites?", "wards?", "centers?", "centres?", "classes?"
+  )
+  unit_nouns <- c(
+    "students?", "patients?", "participants?", "subjects?", "individuals?",
+    "observations?", "pupils?", "employees?", "respondents?", "units?", "children"
+  )
+  supercluster_re <- paste(supercluster_nouns, collapse = "|")
   cluster_re <- paste(cluster_nouns, collapse = "|")
   unit_re <- paste(unit_nouns, collapse = "|")
+  all_group_re <- paste(c(supercluster_nouns, cluster_nouns), collapse = "|")
 
-  is_longitudinal <- grepl(
+  is_three_level <- grepl(
+    "\\b(3[- ]?level|three[- ]?level|three_level_mlm|level[- ]?3\\s+icc|l3\\s+icc|icc_l3|superclusters?)\\b",
+    low, perl = TRUE
+  ) || (
+    grepl(sprintf("\\b\\d+\\s+(?:%s)\\b", supercluster_re), low, perl = TRUE) &&
+      grepl(sprintf("\\b(?:%s)\\b", cluster_re), low, perl = TRUE)
+  ) || (
+    grepl(sprintf("\\b\\d+\\s+(?:%s)\\s+(?:per|in\\s+each|within\\s+each)\\s+(?:%s)\\b", cluster_re, all_group_re), low, perl = TRUE) &&
+      grepl(sprintf("\\b\\d+\\s+(?:%s)\\s+(?:per|in\\s+each|within\\s+each)\\s+(?:%s)\\b", unit_re, cluster_re), low, perl = TRUE)
+  )
+
+  is_longitudinal <- !is_three_level && grepl(
     "\\b(longitudinal|growth[- ]?curve|repeated[- ]?measures|panel\\s+study|ar\\(1\\)|ar1|autocorrelation|monotone\\s+(?:dropout|attrition)|\\d+\\s+(?:waves?|time[- ]?points?|occasions?))\\b",
     low, perl = TRUE
   )
 
-  is_multilevel <- is_longitudinal || grepl(
+  is_multilevel <- is_three_level || is_longitudinal || grepl(
     "\\b(2[- ]?level|two[- ]?level|multilevel|multi[- ]?level|hierarchical|nested|mixed[- ]?effects?|mlm|hlm|icc|intraclass|random\\s+(?:intercept|slope))\\b",
     low, perl = TRUE
   ) || grepl(sprintf("\\b\\d+\\s+(?:%s)\\b", cluster_re), low, perl = TRUE) ||
     grepl(sprintf("\\bper\\s+(?:%s)\\b", cluster_re), low, perl = TRUE)
 
-  levels_val <- if (is_multilevel) 2L else 1L
+  levels_val <- if (is_three_level) 3L else if (is_multilevel) 2L else 1L
   is_power <- grepl("\\b(power|sample\\s+size\\s+plan|detect\\s+effect)\\b", low, perl = TRUE)
   is_mlm_explicit <- grepl("\\b(two[- ]?level\\s+mlm|2[- ]?level\\s+mlm)\\b", low, perl = TRUE)
 
-  design_type <- if (is_longitudinal) {
+  design_type <- if (is_three_level) {
+    "three_level_mlm"
+  } else if (is_longitudinal) {
     "longitudinal_growth"
   } else if (is_power) {
     "power_analysis"
@@ -262,15 +287,164 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
 
   # Extract cluster & unit names + sizes
   n_obs <- NULL
+  n_superclusters <- NULL
+  supercluster_name <- if (is_three_level) "district" else NULL
   n_clusters <- NULL
   cluster_size <- NULL
   time_points <- NULL
   time_spacing <- NULL
-  cluster_name <- if (is_longitudinal) "subject" else "cluster"
-  unit_name <- if (is_longitudinal) "wave" else "observation"
+  cluster_name <- if (is_longitudinal) "subject" else if (is_three_level) "school" else "cluster"
+  unit_name <- if (is_longitudinal) "wave" else if (is_three_level) "student" else "observation"
   icc <- NULL
+  icc_l3 <- NULL
 
-  if (levels_val == 2L) {
+  if (levels_val == 3L) {
+    # Match nested level-2 per level-3 first: e.g., "5 schools per district" or "4 classrooms per school"
+    m_l2_per_l3 <- reg_capture(
+      sprintf("\\b(\\d+)\\s+(%s)\\s+(?:per|in\\s+each|within\\s+each)\\s+(%s)\\b", cluster_re, all_group_re),
+      low
+    )
+    if (!is.null(m_l2_per_l3)) {
+      n_clusters <- as.integer(m_l2_per_l3[[1L]])
+      cluster_name <- singularize_noun(m_l2_per_l3[[2L]])
+      supercluster_name <- singularize_noun(m_l2_per_l3[[3L]])
+      mark_parsed("hierarchy.n_clusters")
+      mark_parsed("hierarchy.cluster_name")
+      mark_parsed("hierarchy.supercluster_name")
+      # Look for count of that exact supercluster noun
+      m_sc_exact <- reg_capture(sprintf("\\b(\\d+)\\s+%ss?\\b", supercluster_name), low)
+      if (!is.null(m_sc_exact)) {
+        n_superclusters <- as.integer(m_sc_exact[[1L]])
+        mark_parsed("hierarchy.n_superclusters")
+      }
+    }
+
+    if (is.null(n_superclusters)) {
+      m_sc <- reg_capture(sprintf("\\b(\\d+)\\s+(%s)\\b", supercluster_re), low)
+      if (!is.null(m_sc)) {
+        n_superclusters <- as.integer(m_sc[[1L]])
+        supercluster_name <- singularize_noun(m_sc[[2L]])
+        mark_parsed("hierarchy.n_superclusters")
+        mark_parsed("hierarchy.supercluster_name")
+      } else {
+        m_k <- reg_capture("\\b(?:n_superclusters|superclusters|level[- ]?3\\s+units?)\\s*(?:=|of|is)?\\s*(\\d+)\\b", low)
+        if (!is.null(m_k)) {
+          n_superclusters <- as.integer(m_k[[1L]])
+          mark_parsed("hierarchy.n_superclusters")
+        }
+      }
+    }
+
+    if (is.null(n_clusters)) {
+      m_cl3 <- reg_capture(sprintf("\\b(\\d+)\\s+(%s)\\b", cluster_re), low)
+      if (!is.null(m_cl3) && !identical(singularize_noun(m_cl3[[2L]]), supercluster_name)) {
+        n_clusters <- as.integer(m_cl3[[1L]])
+        cluster_name <- singularize_noun(m_cl3[[2L]])
+        mark_parsed("hierarchy.n_clusters")
+        mark_parsed("hierarchy.cluster_name")
+      } else {
+        m_j3 <- reg_capture("\\b(?:n_clusters|clusters\\s+per\\s+supercluster)\\s*(?:=|of|is)?\\s*(\\d+)\\b", low)
+        if (!is.null(m_j3)) {
+          n_clusters <- as.integer(m_j3[[1L]])
+          mark_parsed("hierarchy.n_clusters")
+        }
+      }
+    }
+
+    # Ensure supercluster_name != cluster_name
+    if (identical(supercluster_name, cluster_name)) {
+      cluster_name <- if (identical(supercluster_name, "school")) "classroom" else "cluster"
+    }
+
+    # Level-1 cluster size e.g., "20 students per school" / "15 patients per clinic"
+    m_cs3_a <- reg_capture(sprintf("\\b(\\d+)\\s+(%s)\\s+(?:per|in\\s+each|within\\s+each)\\s+(%s)\\b", unit_re, cluster_re), low)
+    if (!is.null(m_cs3_a)) {
+      cluster_size <- as.integer(m_cs3_a[[1L]])
+      unit_name <- singularize_noun(m_cs3_a[[2L]])
+      if (!("hierarchy.cluster_name" %in% parsed)) {
+        cand_cl <- singularize_noun(m_cs3_a[[3L]])
+        if (!identical(cand_cl, supercluster_name)) {
+          cluster_name <- cand_cl
+          mark_parsed("hierarchy.cluster_name")
+        }
+      }
+      mark_parsed("hierarchy.cluster_size")
+      mark_parsed("hierarchy.unit_name")
+    } else {
+      m_cs3_b <- reg_capture("\\b(?:cluster\\s+size|cluster_size|n_j|nj)\\s*(?:=|of|is)?\\s*(\\d+)\\b", low)
+      if (!is.null(m_cs3_b)) {
+        cluster_size <- as.integer(m_cs3_b[[1L]])
+        mark_parsed("hierarchy.cluster_size")
+      }
+    }
+
+    # Level-3 ICC first (e.g., "level-3 ICC 0.08", "L3 ICC 8%", "district ICC 0.08", "icc_l3 0.08")
+    m_icc3 <- reg_capture(
+      sprintf("\\b(?:(?:level[- ]?3|l3|%s(?:[- ]?level)?)\\s+(?:icc|intraclass\\s+correlation)|icc_l3|icc3)\\s*(?:=|of|is|:)?\\s*(\\d+(?:\\.\\d+)?)\\s*(%%|percent)?\\b", supercluster_name),
+      low
+    )
+    if (!is.null(m_icc3)) {
+      raw_i3 <- as.numeric(m_icc3[[1L]])
+      has_p3 <- length(m_icc3) >= 2L && nzchar(m_icc3[[2L]])
+      icc_l3 <- if (has_p3 || raw_i3 > 1) raw_i3 / 100 else raw_i3
+      mark_parsed("hierarchy.icc_l3")
+    }
+
+    # Level-2 ICC (explicit "level-2 ICC" / "<cluster> ICC" or fallback generic ICC excluding level-3)
+    m_icc2 <- reg_capture(
+      sprintf("\\b(?:(?:level[- ]?2|l2|%s(?:[- ]?level)?)\\s+(?:icc|intraclass\\s+correlation)|icc_l2|icc2)\\s*(?:=|of|is|:)?\\s*(\\d+(?:\\.\\d+)?)\\s*(%%|percent)?\\b", cluster_name),
+      low
+    )
+    if (is.null(m_icc2)) {
+      low_no_l3 <- gsub(
+        sprintf("\\b(?:(?:level[- ]?3|l3|%s(?:[- ]?level)?)\\s+(?:icc|intraclass\\s+correlation)|icc_l3|icc3)\\s*(?:=|of|is|:)?\\s*\\d+(?:\\.\\d+)?\\s*(?:%%|percent)?\\b", supercluster_name),
+        " ", low, perl = TRUE
+      )
+      m_icc2 <- reg_capture("\\b(?:icc|intraclass\\s+correlation)\\s*(?:=|of|is|:)?\\s*(\\d+(?:\\.\\d+)?)\\s*(%|percent)?\\b", low_no_l3)
+    }
+    if (!is.null(m_icc2)) {
+      raw_i2 <- as.numeric(m_icc2[[1L]])
+      has_p2 <- length(m_icc2) >= 2L && nzchar(m_icc2[[2L]])
+      icc <- if (has_p2 || raw_i2 > 1) raw_i2 / 100 else raw_i2
+      mark_parsed("hierarchy.icc")
+    }
+
+    if (is.null(n_superclusters)) {
+      n_superclusters <- 20L
+      rationale[["hierarchy.n_superclusters"]] <- sprintf("Number of level-3 %ss was not specified; defaulted to %d.", supercluster_name, n_superclusters)
+      add_clarif("n_superclusters", "hierarchy.n_superclusters",
+                 sprintf("How many level-3 %ss should be simulated?", supercluster_name),
+                 n_superclusters, c(10L, 20L, 30L, 50L), rationale[["hierarchy.n_superclusters"]])
+    }
+    if (is.null(n_clusters)) {
+      n_clusters <- 5L
+      rationale[["hierarchy.n_clusters"]] <- sprintf("Number of %ss per %s was not specified; defaulted to %d.", cluster_name, supercluster_name, n_clusters)
+      add_clarif("n_clusters", "hierarchy.n_clusters",
+                 sprintf("How many %ss per %s (level-2 clusters per supercluster)?", cluster_name, supercluster_name),
+                 n_clusters, c(3L, 5L, 8L, 10L), rationale[["hierarchy.n_clusters"]])
+    }
+    if (is.null(cluster_size)) {
+      cluster_size <- 20L
+      rationale[["hierarchy.cluster_size"]] <- sprintf("Cluster size was not specified; defaulted to %d %ss per %s.", cluster_size, unit_name, cluster_name)
+      add_clarif("cluster_size", "hierarchy.cluster_size",
+                 sprintf("How many %ss per %s?", unit_name, cluster_name),
+                 cluster_size, c(10L, 20L, 30L, 50L), rationale[["hierarchy.cluster_size"]])
+    }
+    if (is.null(icc)) {
+      icc <- 0.15
+      rationale[["hierarchy.icc"]] <- "Level-2 ICC was not specified; defaulted to 0.15."
+      add_clarif("icc", "hierarchy.icc",
+                 "What level-2 intraclass correlation (ICC_L2) do you expect?",
+                 icc, c(0.05, 0.15, 0.25), rationale[["hierarchy.icc"]])
+    }
+    if (is.null(icc_l3)) {
+      icc_l3 <- 0.08
+      rationale[["hierarchy.icc_l3"]] <- "Level-3 ICC was not specified; defaulted to 0.08."
+      add_clarif("icc_l3", "hierarchy.icc_l3",
+                 "What level-3 intraclass correlation (ICC_L3) do you expect?",
+                 icc_l3, c(0.03, 0.08, 0.15), rationale[["hierarchy.icc_l3"]])
+    }
+  } else if (levels_val == 2L) {
     if (is_longitudinal) {
       # Subjects / participants / patients count
       m_subj <- reg_capture("\\b(\\d+)\\s+(subjects?|participants?|patients?|individuals?|people|persons?|respondents?)\\b", low)
@@ -398,10 +572,10 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
     }
   }
 
-  # Unbalanced cluster sizes (2-level only)
-  cluster_size_dist <- if (levels_val == 2L) "fixed" else NULL
+  # Unbalanced cluster sizes (2-level and 3-level)
+  cluster_size_dist <- if (levels_val %in% c(2L, 3L)) "fixed" else NULL
   cluster_size_sd <- NULL
-  if (levels_val == 2L) {
+  if (levels_val %in% c(2L, 3L)) {
     m_cssd <- reg_capture("\\bcluster\\s+size\\s+sd\\s*(?:=|of|is)?\\s*(\\d+(?:\\.\\d+)?)\\b", low)
     if (grepl("\\bpoisson\\s+cluster\\s+sizes?\\b", low, perl = TRUE)) {
       cluster_size_dist <- "poisson"
@@ -521,7 +695,9 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
   # Treatment / intervention predictor
   has_treatment <- grepl("\\b(treatment|intervention|trt|experimental\\s+group)\\b", low, perl = TRUE)
   if (has_treatment) {
-    trt_level <- if (is_longitudinal || (levels_val == 2L && grepl(sprintf("\\b(level[- ]?2|cluster[- ]?(?:level|randomized)|%s[- ]?level)\\s+(?:treatment|intervention|trt)\\b", cluster_name), low, perl = TRUE))) {
+    trt_level <- if (levels_val == 3L && grepl(sprintf("\\b(level[- ]?3|supercluster[- ]?(?:level|randomized)|%s[- ]?(?:level|randomized))\\s+(?:treatment|intervention|trt)\\b", supercluster_name), low, perl = TRUE)) {
+      3L
+    } else if (is_longitudinal || ((levels_val %in% c(2L, 3L)) && grepl(sprintf("\\b(level[- ]?2|cluster[- ]?(?:level|randomized)|%s[- ]?(?:level|randomized))\\s+(?:treatment|intervention|trt)\\b", cluster_name), low, perl = TRUE))) {
       2L
     } else {
       1L
@@ -560,12 +736,12 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
       beta = trt_beta
     )
     mark_parsed("predictors.treatment")
-    if (!is_longitudinal && levels_val == 2L && !grepl("\\b(level[- ]?[12]|cluster[- ]?(?:level|randomized)|student[- ]?level|unit[- ]?level)\\b", low, perl = TRUE)) {
+    if (!is_longitudinal && (levels_val %in% c(2L, 3L)) && !grepl("\\b(level[- ]?[123]|cluster[- ]?(?:level|randomized)|supercluster[- ]?(?:level|randomized)|school[- ]?(?:level|randomized)|district[- ]?(?:level|randomized)|student[- ]?level|unit[- ]?level)\\b", low, perl = TRUE)) {
       rationale[["predictors.treatment.level"]] <- "Treatment assignment level was not stated; defaulted to level-1 (within-cluster randomization)."
       add_clarif(
         "treatment_level", "predictors.treatment.level",
         sprintf("Is 'treatment' randomized within %ss (level 1) or at the %s level (level 2)?", cluster_name, cluster_name),
-        1L, list(1L, 2L), rationale[["predictors.treatment.level"]]
+        1L, if (levels_val == 3L) list(1L, 2L, 3L) else list(1L, 2L), rationale[["predictors.treatment.level"]]
       )
     }
   }
@@ -575,8 +751,14 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
   named_matches <- unique(named_matches)
   for (nm in named_matches) {
     if (has_pred(nm)) next
-    # Check if level-2 explicitly mentioned near predictor
-    p_lvl <- if (levels_val == 2L && grepl(sprintf("\\b(?:level[- ]?2|cluster[- ]?level)\\s+%s\\b", nm), low, perl = TRUE)) 2L else 1L
+    # Check if level-3 or level-2 explicitly mentioned near predictor
+    p_lvl <- if (levels_val == 3L && grepl(sprintf("\\b(?:level[- ]?3|%s[- ]?level)\\s+(?:(?:covariate|predictor)\\s+)?%s\\b", supercluster_name, nm), low, perl = TRUE)) {
+      3L
+    } else if ((levels_val %in% c(2L, 3L)) && grepl(sprintf("\\b(?:level[- ]?2|cluster[- ]?level|%s[- ]?level)\\s+(?:(?:covariate|predictor)\\s+)?%s\\b", cluster_name, nm), low, perl = TRUE)) {
+      2L
+    } else {
+      1L
+    }
     p_dist <- if (grepl(sprintf("\\bbinary\\s+%s\\b", nm), low, perl = TRUE)) {
       "binary"
     } else if (grepl(sprintf("\\buniform\\s+%s\\b", nm), low, perl = TRUE)) {
@@ -584,7 +766,7 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
     } else {
       "normal"
     }
-    p_cent <- if (levels_val == 2L && p_lvl == 1L && grepl("\\b(group[- ]?mean|cluster[- ]?mean)\\s+center", low, perl = TRUE)) {
+    p_cent <- if ((levels_val %in% c(2L, 3L)) && p_lvl == 1L && grepl("\\b(group[- ]?mean|cluster[- ]?mean)\\s+center", low, perl = TRUE)) {
       "group_mean"
     } else if (grepl("\\bgrand[- ]?mean\\s+center", low, perl = TRUE)) {
       "grand_mean"
@@ -705,7 +887,7 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
   # --- 4. Random Effects (Slopes & Correlation) ---
   rand_slopes <- list()
   rand_corr <- NULL
-  if (levels_val == 2L && (is_longitudinal || grepl("\\brandom\\s+slopes?\\b", low, perl = TRUE))) {
+  if ((levels_val %in% c(2L, 3L)) && (is_longitudinal || grepl("\\brandom\\s+slopes?\\b", low, perl = TRUE))) {
     # Look for "random slope(s) for x1 (and x2)"
     m_sl <- reg_capture("\\brandom\\s+slopes?\\s+(?:for|on)\\s+([a-z][a-z0-9_]*)(?:\\s+and\\s+([a-z][a-z0-9_]*))?", low)
     slope_targets <- character()
@@ -873,15 +1055,29 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
   }
 
   # --- 7. Estimator ---
-  q_rand_total <- if (levels_val == 2L) 1L + length(rand_slopes) else 0L
+  q_rand_total <- if (levels_val %in% c(2L, 3L)) 1L + length(rand_slopes) else 0L
   engine <- infer_default_engine(levels_val, out_family, q_rand_total)
   reml_val <- !grepl("\\b(maximum\\s+likelihood|\\bml\\s+estimation|\\buse\\s+ml\\b)\\b", low, perl = TRUE)
   rationale[["estimator.engine"]] <- sprintf("Selected '%s' estimator matching the %d-level %s model specification.", engine, levels_val, out_family)
 
   # Title synthesis
-  title_str <- synthesize_title(design_type, levels_val, out_family, cluster_name, length(rand_slopes) > 0L, miss_mech)
+  title_str <- synthesize_title(design_type, levels_val, out_family, cluster_name, length(rand_slopes) > 0L, miss_mech, supercluster_name = supercluster_name)
 
-  hier_arg <- if (levels_val == 2L) {
+  hier_arg <- if (levels_val == 3L) {
+    list(
+      levels = 3L,
+      n_superclusters = n_superclusters,
+      supercluster_name = supercluster_name,
+      n_clusters = n_clusters,
+      cluster_size = cluster_size,
+      cluster_size_dist = cluster_size_dist,
+      cluster_size_sd = cluster_size_sd,
+      cluster_name = cluster_name,
+      unit_name = unit_name,
+      icc = icc,
+      icc_l3 = icc_l3
+    )
+  } else if (levels_val == 2L) {
     list(
       levels = 2L,
       n_clusters = n_clusters,
@@ -922,7 +1118,7 @@ translate_prompt_backend.spec_translator_rule <- function(translator, prompt) {
       interactions = interactions,
       focal_predictor = focal_predictor,
       random = list(
-        intercept = (levels_val == 2L),
+        intercept = (levels_val %in% c(2L, 3L)),
         intercept_sd = NULL,
         slopes = rand_slopes,
         corr_matrix = rand_corr
@@ -968,8 +1164,35 @@ refine_spec_backend.spec_translator_rule <- function(translator, spec, instructi
 
   mark <- function(p) parsed <<- unique(c(parsed, p))
 
-  # 1. Switch between 1-level and 2-level
-  if (grepl("\\b(switch\\s+to\\s+2[- ]?level|make\\s+(?:it\\s+)?multilevel|add\\s+clustering)\\b", low, perl = TRUE) &&
+  # 1. Switch between 1-level, 2-level, and 3-level
+  if (grepl("\\b(switch\\s+to\\s+3[- ]?level|make\\s+(?:it\\s+)?three[- ]?level|add\\s+level[- ]?3)\\b", low, perl = TRUE) &&
+      !(identical(as.integer(s$hierarchy$levels), 3L))) {
+    prev_lvl <- as.integer(s$hierarchy$levels)
+    s$hierarchy$levels <- 3L
+    s$hierarchy$n_obs <- NULL
+    s$hierarchy$n_superclusters <- 20L
+    s$hierarchy$supercluster_name <- "district"
+    if (prev_lvl == 1L) {
+      s$hierarchy$n_clusters <- 5L
+      s$hierarchy$cluster_size <- 20L
+      s$hierarchy$cluster_name <- "school"
+      s$hierarchy$cluster_size_dist <- "fixed"
+      s$hierarchy$icc <- 0.15
+    } else if (is.null(s$hierarchy$n_clusters) || s$hierarchy$n_clusters > 20L) {
+      s$hierarchy$n_clusters <- 5L
+    }
+    s$hierarchy$icc_l3 <- 0.08
+    s$hierarchy$time_points <- NULL
+    s$hierarchy$time_spacing <- NULL
+    s$outcome$ar1_rho <- NULL
+    s$effects$random$intercept <- TRUE
+    s$design_type <- "three_level_mlm"
+    q_r3 <- 1L + length(s$effects$random$slopes %||% list())
+    s$estimator$engine <- infer_default_engine(3L, s$outcome$family, q_r3)
+    s$simulation$parameter_grid$n_obs <- NULL
+    s$simulation$parameter_grid$ar1_rho <- NULL
+    mark("hierarchy.levels")
+  } else if (grepl("\\b(switch\\s+to\\s+2[- ]?level|make\\s+(?:it\\s+)?multilevel|add\\s+clustering)\\b", low, perl = TRUE) &&
       identical(as.integer(s$hierarchy$levels), 1L)) {
     s$hierarchy$levels <- 2L
     s$hierarchy$n_obs <- NULL
@@ -983,11 +1206,15 @@ refine_spec_backend.spec_translator_rule <- function(translator, spec, instructi
     s$simulation$parameter_grid$n_obs <- NULL
     mark("hierarchy.levels")
   } else if (grepl("\\b(switch\\s+to\\s+1[- ]?level|make\\s+(?:it\\s+)?single[- ]?level|remove\\s+clustering)\\b", low, perl = TRUE) &&
-             identical(as.integer(s$hierarchy$levels), 2L)) {
+             (as.integer(s$hierarchy$levels) %in% c(2L, 3L))) {
     prev_n <- suppressWarnings(as.numeric(spec_total_n(s)))
     if (!is.finite(prev_n) || prev_n < 50) prev_n <- 200
     s$hierarchy$levels <- 1L
     s$hierarchy$n_obs <- as.integer(min(prev_n, 1e7))
+    s$hierarchy$n_superclusters <- NULL
+    s$hierarchy$supercluster_name <- NULL
+    s$hierarchy$icc_l3 <- NULL
+    s$hierarchy$supercluster_intercept_sd <- NULL
     s$hierarchy$n_clusters <- NULL
     s$hierarchy$cluster_size <- NULL
     s$hierarchy$cluster_size_dist <- NULL
@@ -1004,17 +1231,41 @@ refine_spec_backend.spec_translator_rule <- function(translator, spec, instructi
     s$effects$random$intercept_sd <- NULL
     s$effects$random$slopes <- list()
     s$effects$random$corr_matrix <- NULL
-    if (s$design_type %in% c("multilevel_sim", "two_level_mlm")) s$design_type <- "monte_carlo_lm"
+    if (s$design_type %in% c("multilevel_sim", "two_level_mlm", "three_level_mlm")) s$design_type <- "monte_carlo_lm"
     s$estimator$engine <- infer_default_engine(1L, s$outcome$family, 0L)
+    s$simulation$parameter_grid$n_superclusters <- NULL
     s$simulation$parameter_grid$n_clusters <- NULL
     s$simulation$parameter_grid$cluster_size <- NULL
     s$simulation$parameter_grid$icc <- NULL
+    s$simulation$parameter_grid$icc_l3 <- NULL
     mark("hierarchy.levels")
   }
 
   # 2. Hierarchy numeric updates
-  if (identical(as.integer(s$hierarchy$levels), 2L)) {
-    m_cl <- reg_capture("\\b(?:clusters?|n_clusters|schools?|hospitals?|clinics?|classrooms?|groups?)\\s+(?:to|=|of)?\\s*(\\d+)\\b", low)
+  cur_lvls <- as.integer(s$hierarchy$levels)
+  if (cur_lvls %in% c(2L, 3L)) {
+    if (cur_lvls == 3L) {
+      sc_nm <- s$hierarchy$supercluster_name %||% "district"
+      m_sc <- reg_capture(sprintf("\\b(?:superclusters?|n_superclusters|districts?|regions?|states?|%ss?)\\s+(?:to|=|of)?\\s*(\\d+)\\b", sc_nm), low)
+      if (is.null(m_sc)) {
+        m_sc <- reg_capture(sprintf("\\b(?:use|with|set)\\s+(\\d+)\\s+(?:superclusters?|districts?|regions?|states?|%ss?)\\b", sc_nm), low)
+      }
+      if (!is.null(m_sc)) {
+        s$hierarchy$n_superclusters <- as.integer(m_sc[[1L]])
+        mark("hierarchy.n_superclusters")
+      }
+
+      m_icc3 <- reg_capture(sprintf("\\b(?:(?:level[- ]?3|l3|%s(?:[- ]?level)?)\\s+(?:icc|intraclass\\s+correlation)|icc_l3|icc3)\\s*(?:to|=|of|is)?\\s*(\\d+(?:\\.\\d+)?)\\s*(%%|percent)?\\b", sc_nm), low)
+      if (!is.null(m_icc3)) {
+        raw_i3 <- as.numeric(m_icc3[[1L]])
+        has_p3 <- length(m_icc3) >= 2L && nzchar(m_icc3[[2L]])
+        s$hierarchy$icc_l3 <- if (has_p3 || raw_i3 > 1) raw_i3 / 100 else raw_i3
+        s$hierarchy$supercluster_intercept_sd <- NULL
+        mark("hierarchy.icc_l3")
+      }
+    }
+
+    m_cl <- reg_capture("\\b(?:clusters?|n_clusters|schools?|hospitals?|clinics?|classrooms?|groups?)\\s+(?:per\\s+[a-z]+\\s+)?(?:to|=|of)?\\s*(\\d+)\\b", low)
     if (is.null(m_cl)) {
       m_cl <- reg_capture("\\b(?:use|with|set)\\s+(\\d+)\\s+(?:clusters?|schools?|hospitals?|clinics?|classrooms?|groups?)\\b", low)
     }
@@ -1032,7 +1283,13 @@ refine_spec_backend.spec_translator_rule <- function(translator, spec, instructi
       mark("hierarchy.cluster_size")
     }
 
-    m_icc <- reg_capture("\\b(?:icc|intraclass\\s+correlation)\\s*(?:to|=|of|is)?\\s*(\\d+(?:\\.\\d+)?)\\s*(%|percent)?\\b", low)
+    low_icc_l2 <- if (cur_lvls == 3L) {
+      sc_nm <- s$hierarchy$supercluster_name %||% "district"
+      gsub(sprintf("\\b(?:(?:level[- ]?3|l3|%s(?:[- ]?level)?)\\s+(?:icc|intraclass\\s+correlation)|icc_l3|icc3)\\s*(?:to|=|of|is)?\\s*\\d+(?:\\.\\d+)?\\s*(?:%%|percent)?\\b", sc_nm), " ", low, perl = TRUE)
+    } else {
+      low
+    }
+    m_icc <- reg_capture("\\b(?:icc|intraclass\\s+correlation)\\s*(?:to|=|of|is)?\\s*(\\d+(?:\\.\\d+)?)\\s*(%|percent)?\\b", low_icc_l2)
     if (!is.null(m_icc)) {
       raw_icc <- as.numeric(m_icc[[1L]])
       has_pct <- length(m_icc) >= 2L && nzchar(m_icc[[2L]])
@@ -1165,10 +1422,17 @@ refine_spec_backend.spec_translator_rule <- function(translator, spec, instructi
   }
 
   # 4. Add / remove predictors (and keep predictor_corr synchronized)
-  m_addp <- reg_capture("\\badd\\s+(?:a\\s+)?(?:(binary|uniform|normal)\\s+)?(?:(level[- ]?2|cluster[- ]?level)\\s+)?(?:predictor|covariate)\\s+([a-z][a-z0-9_]*)\\b", low)
+  m_addp <- reg_capture("\\badd\\s+(?:a\\s+)?(?:(binary|uniform|normal)\\s+)?(?:(level[- ]?3|level[- ]?2|cluster[- ]?level|supercluster[- ]?level)\\s+)?(?:predictor|covariate)\\s+([a-z][a-z0-9_]*)\\b", low)
   if (!is.null(m_addp)) {
     p_dist <- if (nzchar(m_addp[[1L]])) m_addp[[1L]] else "normal"
-    p_lvl <- if (nzchar(m_addp[[2L]]) && identical(as.integer(s$hierarchy$levels), 2L)) 2L else 1L
+    lvl_tag <- m_addp[[2L]]
+    p_lvl <- if (grepl("3|supercluster", lvl_tag) && identical(as.integer(s$hierarchy$levels), 3L)) {
+      3L
+    } else if (nzchar(lvl_tag) && (as.integer(s$hierarchy$levels) %in% c(2L, 3L))) {
+      2L
+    } else {
+      1L
+    }
     p_name <- m_addp[[3L]]
     existing <- vapply(s$predictors, `[[`, character(1), "name")
     if (is_valid_r_ident(p_name) && !(p_name %in% existing)) {
@@ -1298,7 +1562,7 @@ refine_spec_backend.spec_translator_rule <- function(translator, spec, instructi
   }
 
   # 7. Random slopes add / remove / correlation
-  if (identical(as.integer(s$hierarchy$levels), 2L)) {
+  if (as.integer(s$hierarchy$levels) %in% c(2L, 3L)) {
     if (grepl("\\b(remove|drop|no)\\s+random\\s+slopes?\\b", low, perl = TRUE)) {
       m_rsl <- reg_capture("\\b(?:remove|drop)\\s+random\\s+slope\\s+(?:for|on)\\s+([a-z][a-z0-9_]*)\\b", low)
       if (!is.null(m_rsl)) {
@@ -1494,7 +1758,20 @@ extract_grid_from_text <- function(low, levels_val, miss_mech, out_family) {
   grid <- list()
   num_seq_re <- "(-?\\d+(?:\\.\\d+)?(?:\\s*,\\s*(?:and\\s+)?-?\\d+(?:\\.\\d+)?)+|-?\\d+(?:\\.\\d+)?\\s+and\\s+-?\\d+(?:\\.\\d+)?)"
 
-  if (levels_val == 2L) {
+  if (levels_val %in% c(2L, 3L)) {
+    if (levels_val == 3L) {
+      m_gsc <- reg_capture(sprintf("\\b(?:n_superclusters|superclusters?|districts?|regions?|states?)\\s*(?:across|from|of|=)?\\s*%s", num_seq_re), low)
+      if (!is.null(m_gsc)) {
+        vals <- parse_num_list(m_gsc[[1L]])
+        if (!is.null(vals) && all(vals >= 3 & vals == floor(vals))) grid$n_superclusters <- as.integer(vals)
+      }
+      m_gicc3 <- reg_capture(sprintf("\\b(?:(?:level[- ]?3|l3)\\s+icc|icc_l3)\\s*(?:across|from|of|=)?\\s*%s", num_seq_re), low)
+      if (!is.null(m_gicc3)) {
+        vals <- parse_num_list(m_gicc3[[1L]])
+        if (!is.null(vals) && all(vals >= 0 & vals < 1)) grid$icc_l3 <- vals
+      }
+    }
+
     m_gcl <- reg_capture(sprintf("\\b(?:sweep|vary|varying|across)\\s+(?:n_clusters|clusters|schools|hospitals|groups)?\\s*(?:across|from|of|=)?\\s*%s\\s*(?:clusters|schools|hospitals|groups)?\\b", num_seq_re), low)
     if (!is.null(m_gcl) && grepl("\\b(clusters?|schools?|hospitals?|groups?)\\b", low)) {
       # Ensure it is specifically referring to clusters, not icc/effect
@@ -1502,7 +1779,8 @@ extract_grid_from_text <- function(low, levels_val, miss_mech, out_family) {
         m_spec <- reg_capture(sprintf("(?:(?:n_clusters|clusters?|schools?|hospitals?|groups?)\\s*(?:across|from|of|=)?\\s*%s|%s\\s+(?:clusters?|schools?|hospitals?|groups?))", num_seq_re, num_seq_re), low)
         raw_s <- if (!is.null(m_spec)) paste(Filter(nzchar, m_spec), collapse = " ") else m_gcl[[1L]]
         vals <- parse_num_list(raw_s)
-        if (!is.null(vals) && all(vals >= 3 & vals == floor(vals))) grid$n_clusters <- as.integer(vals)
+        min_cl_g <- if (levels_val == 3L) 2 else 3
+        if (!is.null(vals) && all(vals >= min_cl_g & vals == floor(vals))) grid$n_clusters <- as.integer(vals)
       }
     }
 
@@ -1512,7 +1790,8 @@ extract_grid_from_text <- function(low, levels_val, miss_mech, out_family) {
       if (!is.null(vals) && all(vals >= 2 & vals == floor(vals))) grid$cluster_size <- as.integer(vals)
     }
 
-    m_gicc <- reg_capture(sprintf("\\b(?:icc|intraclass\\s+correlations?)\\s*(?:across|from|of|=)?\\s*%s", num_seq_re), low)
+    low_no_l3_grid <- gsub(sprintf("\\b(?:(?:level[- ]?3|l3)\\s+icc|icc_l3)\\s*(?:across|from|of|=)?\\s*%s", num_seq_re), " ", low, perl = TRUE)
+    m_gicc <- reg_capture(sprintf("\\b(?:icc|intraclass\\s+correlations?)\\s*(?:across|from|of|=)?\\s*%s", num_seq_re), low_no_l3_grid)
     if (!is.null(m_gicc)) {
       vals <- parse_num_list(m_gicc[[1L]])
       if (!is.null(vals) && all(vals >= 0 & vals < 1)) grid$icc <- vals
@@ -1542,14 +1821,21 @@ extract_grid_from_text <- function(low, levels_val, miss_mech, out_family) {
   grid
 }
 
-synthesize_title <- function(design_type, levels_val, family, cluster_name, has_slopes, miss_mech) {
-  lvl_part <- if (levels_val == 2L) sprintf("2-Level %s", tools::toTitleCase(cluster_name)) else "Single-Level"
+synthesize_title <- function(design_type, levels_val, family, cluster_name, has_slopes, miss_mech, supercluster_name = NULL) {
+  lvl_part <- if (levels_val == 3L) {
+    sprintf("3-Level %s-%s", tools::toTitleCase(supercluster_name %||% "District"), tools::toTitleCase(cluster_name))
+  } else if (levels_val == 2L) {
+    sprintf("2-Level %s", tools::toTitleCase(cluster_name))
+  } else {
+    "Single-Level"
+  }
   fam_part <- switch(family, gaussian = "Linear", binomial = "Logistic", poisson = "Poisson")
   des_part <- switch(
     design_type,
     power_analysis = "Power Simulation",
     multilevel_sim = "Multilevel Simulation",
     two_level_mlm = "Multilevel Model Study",
+    three_level_mlm = "Nested MLM Study",
     longitudinal_growth = "Longitudinal Growth Study",
     monte_carlo_lm = "Monte Carlo Simulation"
   )
@@ -1625,6 +1911,8 @@ build_same_level_corr_matrix <- function(predictors, rho) {
 apply_ir_path_value <- function(spec, path, value) {
   if (path == "hierarchy.n_obs") {
     spec$hierarchy$n_obs <- maybe_int(as.numeric(value))
+  } else if (path == "hierarchy.n_superclusters") {
+    spec$hierarchy$n_superclusters <- maybe_int(as.numeric(value))
   } else if (path == "hierarchy.n_clusters") {
     spec$hierarchy$n_clusters <- maybe_int(as.numeric(value))
   } else if (path == "hierarchy.cluster_size") {
@@ -1632,6 +1920,9 @@ apply_ir_path_value <- function(spec, path, value) {
   } else if (path == "hierarchy.icc") {
     spec$hierarchy$icc <- as.numeric(value)
     spec$effects$random$intercept_sd <- NULL
+  } else if (path == "hierarchy.icc_l3") {
+    spec$hierarchy$icc_l3 <- as.numeric(value)
+    spec$hierarchy$supercluster_intercept_sd <- NULL
   } else if (grepl("^effects\\.fixed\\.", path)) {
     pname <- sub("^effects\\.fixed\\.", "", path)
     spec$effects$fixed[[pname]] <- as.numeric(value)

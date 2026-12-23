@@ -10,7 +10,8 @@ mod_spec_preview_server(
   last_diff_rv = NULL,
   max_preview_reps = 10L,
   max_preview_n = 2000L,
-  max_preview_seconds = 5
+  max_preview_seconds = 5,
+  color_mode = NULL
 )
 }
 \arguments{
@@ -28,16 +29,22 @@ per preview replication (defaults to \code{2000L}).}
 
 \item{max_preview_seconds}{Positive numeric wall-clock budget in seconds for
 the preview loop (defaults to \code{5}).}
+
+\item{color_mode}{Optional reactive returning \code{"light"} or \code{"dark"} (e.g.,
+connected to \code{bslib::input_dark_mode()}) so the preview plot adapts its
+canvas and palette live.}
 }
 \value{
 A list of reactive expressions: \code{math}, \code{yaml}, \code{json}, \code{r_script},
-\code{quarto_report}, \code{preview_results}, and \code{preview_warnings}.
+\code{quarto_report}, \code{preview_results}, \code{preview_warnings}, \code{preview_detail},
+\code{ast_verification}, and \code{hpc_snippet}.
 }
 \description{
 Reactively renders mathematical summaries, YAML/JSON IR, AST-verified R code,
-and Quarto reports, and enforces hard replication, sample-size, and wall-time
-budgets on the interactive quick preview runner so large simulation specs
-(e.g., \code{n_reps = 50000}) never freeze the Shiny session.
+Quarto reports, a live 4-card KPI strip and adaptive Light/Dark preview plot,
+one-click \code{.zip} study bundle export via \code{\link[=export_spec_bundle]{export_spec_bundle()}}, and a
+spec-tailored HPC offload snippet, while enforcing hard replication,
+sample-size, and wall-time budgets on the interactive quick preview runner.
 }
 \examples{
 spec_rv <- shiny::reactiveVal(new_spec_ir(simulation = list(n_reps = 5L, seed = 1L)))

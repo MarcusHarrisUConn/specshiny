@@ -1,6 +1,6 @@
 # Current IR schema version and supported versions
-SPEC_SCHEMA_VERSION <- "1.2.0"
-SPEC_SUPPORTED_SCHEMA_VERSIONS <- c("1.0.0", "1.1.0", "1.2.0")
+SPEC_SCHEMA_VERSION <- "1.3.0"
+SPEC_SUPPORTED_SCHEMA_VERSIONS <- c("1.0.0", "1.1.0", "1.2.0", "1.3.0")
 
 #' Supported specification design types
 #'
@@ -11,7 +11,10 @@ SPEC_SUPPORTED_SCHEMA_VERSIONS <- c("1.0.0", "1.1.0", "1.2.0")
 #' @examples
 #' spec_design_types()
 spec_design_types <- function() {
-  c("monte_carlo_lm", "power_analysis", "multilevel_sim", "two_level_mlm", "longitudinal_growth")
+  c(
+    "monte_carlo_lm", "power_analysis", "multilevel_sim",
+    "two_level_mlm", "three_level_mlm", "longitudinal_growth"
+  )
 }
 
 #' Locate the bundled JSON Schema for the `spec_ir` grammar
@@ -30,7 +33,7 @@ spec_schema_path <- function() {
 #' specification.
 #'
 #' @param name Character scalar giving a valid R identifier for the predictor.
-#' @param level Integer scalar (`1L` or `2L`) indicating the hierarchy level.
+#' @param level Integer scalar (`1L`, `2L`, or `3L`) indicating the hierarchy level.
 #' @param distribution One of `"normal"`, `"binary"`, `"uniform"`, or `"time"`
 #'   (for wave-indexed longitudinal time predictors).
 #' @param mean Numeric mean for `"normal"` predictors (defaults to `0`).
@@ -118,6 +121,7 @@ spec_interaction <- function(term1, term2, beta = 0.2) {
 #' @param source_prompt Optional character scalar capturing the originating NL prompt.
 #' @param tags Optional character vector of descriptive tags.
 #' @param hierarchy Optional named list specifying data hierarchy (`levels`, `n_obs`,
+#'   `n_superclusters`, `supercluster_name`, `icc_l3`, `supercluster_intercept_sd`,
 #'   `n_clusters`, `cluster_size`, `cluster_name`, `unit_name`, `icc`).
 #' @param predictors Optional list of predictor specifications (see [spec_predictor()]).
 #' @param predictor_corr Optional numeric positive-definite correlation matrix of
@@ -134,7 +138,7 @@ spec_interaction <- function(term1, term2, beta = 0.2) {
 #'   `parameter_grid`.
 #' @param defaults_rationale Optional named list mapping dotted IR paths to plain-language
 #'   explanations of inferred defaults.
-#' @param schema_version Character schema version (defaults to `"1.2.0"`).
+#' @param schema_version Character schema version (defaults to `"1.3.0"`).
 #' @param validate Logical; if `TRUE` (default), validates the resulting IR with
 #'   [assert_valid_spec_ir()].
 #'
@@ -174,9 +178,11 @@ new_spec_ir <- function(design_type = "monte_carlo_lm",
 
   # Infer default levels from design_type if omitted
   is_longitudinal <- identical(design_type, "longitudinal_growth")
-  default_levels <- if (identical(design_type, "multilevel_sim") ||
-                        identical(design_type, "two_level_mlm") ||
-                        is_longitudinal) {
+  default_levels <- if (identical(design_type, "three_level_mlm")) {
+    3L
+  } else if (identical(design_type, "multilevel_sim") ||
+             identical(design_type, "two_level_mlm") ||
+             is_longitudinal) {
     2L
   } else {
     1L
@@ -193,7 +199,83 @@ new_spec_ir <- function(design_type = "monte_carlo_lm",
   }
 
   # Build hierarchy defaults cleanly
-  if (identical(levels_val, 2L)) {
+  if (identical(levels_val, 3L)) {
+    n_superclusters <- if (is.null(hierarchy$n_superclusters)) {
+      add_rationale("hierarchy.n_superclusters", "Defaulted to 20 level-3 superclusters for stable top-level variance estimation.")
+      20L
+    } else {
+      maybe_int(hierarchy$n_superclusters)
+    }
+    supercluster_name <- if (is.null(hierarchy$supercluster_name)) {
+      add_rationale("hierarchy.supercluster_name", "Defaulted level-3 supercluster identifier name to 'district'.")
+      "district"
+    } else {
+      hierarchy$supercluster_name
+    }
+    n_clusters <- if (is.null(hierarchy$n_clusters)) {
+      add_rationale("hierarchy.n_clusters", "Defaulted to 5 level-2 clusters per supercluster.")
+      5L
+    } else {
+      maybe_int(hierarchy$n_clusters)
+    }
+    cluster_size <- if (is.null(hierarchy$cluster_size)) {
+      add_rationale("hierarchy.cluster_size", "Defaulted to 20 level-1 units per cluster.")
+      20L
+    } else {
+      maybe_int(hierarchy$cluster_size)
+    }
+    cluster_name <- if (is.null(hierarchy$cluster_name)) {
+      add_rationale("hierarchy.cluster_name", "Defaulted level-2 cluster identifier name to 'school'.")
+      "school"
+    } else {
+      hierarchy$cluster_name
+    }
+    unit_name <- if (is.null(hierarchy$unit_name)) {
+      "student"
+    } else {
+      hierarchy$unit_name
+    }
+    icc <- if (is.null(hierarchy$icc)) {
+      add_rationale("hierarchy.icc", "Defaulted level-2 intraclass correlation (ICC) to 0.15.")
+      0.15
+    } else {
+      hierarchy$icc
+    }
+    icc_l3 <- if (is.null(hierarchy$icc_l3)) {
+      add_rationale("hierarchy.icc_l3", "Defaulted level-3 intraclass correlation (ICC_L3) to 0.08.")
+      0.08
+    } else {
+      hierarchy$icc_l3
+    }
+    cs_dist <- hierarchy$cluster_size_dist %||% "fixed"
+    cs_sd <- if (identical(cs_dist, "normal")) {
+      if (is.null(hierarchy$cluster_size_sd)) {
+        add_rationale("hierarchy.cluster_size_sd", "Defaulted unbalanced cluster-size SD to 25% of mean cluster size.")
+        max(1, round(0.25 * as.numeric(cluster_size), 2))
+      } else {
+        hierarchy$cluster_size_sd
+      }
+    } else {
+      hierarchy$cluster_size_sd
+    }
+    hier_obj <- list(
+      levels = levels_val,
+      n_obs = NULL,
+      n_superclusters = n_superclusters,
+      supercluster_name = supercluster_name,
+      n_clusters = n_clusters,
+      cluster_size = cluster_size,
+      cluster_size_dist = cs_dist,
+      cluster_size_sd = cs_sd,
+      time_points = hierarchy$time_points,
+      time_spacing = hierarchy$time_spacing,
+      cluster_name = cluster_name,
+      unit_name = unit_name,
+      icc = icc,
+      icc_l3 = icc_l3,
+      supercluster_intercept_sd = hierarchy$supercluster_intercept_sd
+    )
+  } else if (identical(levels_val, 2L)) {
     n_clusters <- if (is.null(hierarchy$n_clusters)) {
       def_j <- if (is_longitudinal) 100L else 40L
       add_rationale("hierarchy.n_clusters", sprintf("Defaulted to %d level-2 units for stable random-effect variance estimation.", def_j))
@@ -268,6 +350,8 @@ new_spec_ir <- function(design_type = "monte_carlo_lm",
     hier_obj <- list(
       levels = levels_val,
       n_obs = NULL,
+      n_superclusters = hierarchy$n_superclusters,
+      supercluster_name = hierarchy$supercluster_name,
       n_clusters = n_clusters,
       cluster_size = cluster_size,
       cluster_size_dist = cs_dist,
@@ -276,7 +360,9 @@ new_spec_ir <- function(design_type = "monte_carlo_lm",
       time_spacing = time_spacing,
       cluster_name = cluster_name,
       unit_name = unit_name,
-      icc = icc
+      icc = icc,
+      icc_l3 = hierarchy$icc_l3,
+      supercluster_intercept_sd = hierarchy$supercluster_intercept_sd
     )
   } else {
     n_obs <- if (is.null(hierarchy$n_obs)) {
@@ -289,6 +375,8 @@ new_spec_ir <- function(design_type = "monte_carlo_lm",
     hier_obj <- list(
       levels = levels_val,
       n_obs = n_obs,
+      n_superclusters = hierarchy$n_superclusters,
+      supercluster_name = hierarchy$supercluster_name,
       n_clusters = NULL,
       cluster_size = NULL,
       cluster_size_dist = NULL,
@@ -297,7 +385,9 @@ new_spec_ir <- function(design_type = "monte_carlo_lm",
       time_spacing = hierarchy$time_spacing,
       cluster_name = NULL,
       unit_name = unit_name,
-      icc = hierarchy$icc
+      icc = hierarchy$icc,
+      icc_l3 = hierarchy$icc_l3,
+      supercluster_intercept_sd = hierarchy$supercluster_intercept_sd
     )
   }
 
@@ -415,7 +505,7 @@ new_spec_ir <- function(design_type = "monte_carlo_lm",
 
   random_in <- effects$random %||% list()
   rand_intercept <- if (is.null(random_in$intercept)) {
-    identical(levels_val, 2L)
+    levels_val %in% c(2L, 3L)
   } else {
     random_in$intercept
   }
@@ -630,7 +720,12 @@ spec_total_n <- function(spec) {
   if (!is.list(spec) || is.null(spec$hierarchy)) {
     return(NA_integer_)
   }
-  tot <- if (identical(as.integer(spec$hierarchy$levels), 2L)) {
+  lvls <- as.integer(spec$hierarchy$levels %||% 1L)
+  tot <- if (identical(lvls, 3L)) {
+    as.numeric(spec$hierarchy$n_superclusters) *
+      as.numeric(spec$hierarchy$n_clusters) *
+      as.numeric(spec$hierarchy$cluster_size)
+  } else if (identical(lvls, 2L)) {
     as.numeric(spec$hierarchy$n_clusters) * as.numeric(spec$hierarchy$cluster_size)
   } else {
     as.numeric(spec$hierarchy$n_obs)
@@ -647,8 +742,9 @@ spec_total_n <- function(spec) {
 
 #' Compute implied level-2 random intercept SD from ICC and outcome scale
 #'
-#' @param spec A `spec_ir` object with `hierarchy$levels == 2L`.
-#' @return Numeric scalar random intercept standard deviation, or `0` for 1-level specs.
+#' @param spec A `spec_ir` object with `hierarchy$levels %in% c(2L, 3L)`.
+#' @return Numeric scalar level-2 random intercept standard deviation, or `0`
+#'   for 1-level specs.
 #' @export
 #' @examples
 #' spec <- new_spec_ir(
@@ -657,18 +753,51 @@ spec_total_n <- function(spec) {
 #' )
 #' spec_implied_intercept_sd(spec)
 spec_implied_intercept_sd <- function(spec) {
-  if (!identical(as.integer(spec$hierarchy$levels %||% 1L), 2L)) {
+  lvls <- as.integer(spec$hierarchy$levels %||% 1L)
+  if (!(lvls %in% c(2L, 3L))) {
     return(0)
   }
   if (!is.null(spec$effects$random$intercept_sd)) {
     return(as.numeric(spec$effects$random$intercept_sd))
   }
   icc <- as.numeric(spec$hierarchy$icc %||% 0)
-  if (!is.finite(icc) || icc <= 0 || icc >= 1) {
+  icc_l3 <- if (identical(lvls, 3L)) as.numeric(spec$hierarchy$icc_l3 %||% 0) else 0
+  if (!is.finite(icc) || !is.finite(icc_l3) || icc <= 0 || (icc + icc_l3) >= 1) {
     return(0)
   }
   level1_var <- outcome_level1_variance(spec$outcome)
-  sqrt(level1_var * icc / (1 - icc))
+  sqrt(level1_var * icc / (1 - icc - icc_l3))
+}
+
+#' Compute implied level-3 supercluster random intercept SD
+#'
+#' @param spec A `spec_ir` object with `hierarchy$levels == 3L`.
+#' @return Numeric scalar level-3 random intercept standard deviation, or `0`
+#'   for 1-level or 2-level specs.
+#' @export
+#' @examples
+#' spec <- new_spec_ir(
+#'   design_type = "three_level_mlm",
+#'   hierarchy = list(
+#'     levels = 3L, n_superclusters = 20L, n_clusters = 5L,
+#'     cluster_size = 20L, icc = 0.15, icc_l3 = 0.08
+#'   )
+#' )
+#' spec_implied_supercluster_sd(spec)
+spec_implied_supercluster_sd <- function(spec) {
+  if (!identical(as.integer(spec$hierarchy$levels %||% 1L), 3L)) {
+    return(0)
+  }
+  if (!is.null(spec$hierarchy$supercluster_intercept_sd)) {
+    return(as.numeric(spec$hierarchy$supercluster_intercept_sd))
+  }
+  icc <- as.numeric(spec$hierarchy$icc %||% 0)
+  icc_l3 <- as.numeric(spec$hierarchy$icc_l3 %||% 0)
+  if (!is.finite(icc) || !is.finite(icc_l3) || icc_l3 <= 0 || (icc + icc_l3) >= 1) {
+    return(0)
+  }
+  level1_var <- outcome_level1_variance(spec$outcome)
+  sqrt(level1_var * icc_l3 / (1 - icc - icc_l3))
 }
 
 outcome_level1_variance <- function(outcome) {
@@ -684,7 +813,7 @@ outcome_level1_variance <- function(outcome) {
 }
 
 infer_default_engine <- function(levels_val, family, q_rand) {
-  if (identical(levels_val, 2L) && q_rand > 0L) {
+  if ((levels_val %in% c(2L, 3L)) && q_rand > 0L) {
     if (identical(family, "gaussian")) "lmer" else "glmer"
   } else {
     if (identical(family, "gaussian")) "lm" else "glm"
@@ -818,6 +947,7 @@ normalize_spec_ir <- function(x) {
   if (is.list(out$hierarchy)) {
     out$hierarchy$levels <- maybe_int(out$hierarchy$levels)
     out$hierarchy$n_obs <- maybe_int(out$hierarchy$n_obs)
+    out$hierarchy$n_superclusters <- maybe_int(out$hierarchy$n_superclusters)
     out$hierarchy$n_clusters <- maybe_int(out$hierarchy$n_clusters)
     out$hierarchy$cluster_size <- maybe_int(out$hierarchy$cluster_size)
     out$hierarchy$time_points <- maybe_int(out$hierarchy$time_points)
@@ -884,6 +1014,10 @@ print.spec_ir <- function(x, ...) {
   if (identical(x$design_type, "longitudinal_growth")) {
     cli::cli_text(
       "{.strong Hierarchy:} Longitudinal ({x$hierarchy$n_clusters} {x$hierarchy$cluster_name}s x {x$hierarchy$time_points %||% x$hierarchy$cluster_size} {x$hierarchy$unit_name}s = {spec_total_n(x)} total; ICC = {x$hierarchy$icc})"
+    )
+  } else if (identical(as.integer(x$hierarchy$levels %||% 1L), 3L)) {
+    cli::cli_text(
+      "{.strong Hierarchy:} 3-level ({x$hierarchy$n_superclusters} {x$hierarchy$supercluster_name}s x {x$hierarchy$n_clusters} {x$hierarchy$cluster_name}s x {x$hierarchy$cluster_size} {x$hierarchy$unit_name}s = {spec_total_n(x)} total; ICC_L2 = {x$hierarchy$icc}, ICC_L3 = {x$hierarchy$icc_l3})"
     )
   } else if (identical(as.integer(x$hierarchy$levels %||% 1L), 2L)) {
     cli::cli_text(

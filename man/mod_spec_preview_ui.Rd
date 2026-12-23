@@ -15,8 +15,9 @@ A \code{bslib::navset_card_tab()} UI component.
 \description{
 Displays a live multi-tab \code{bslib} inspector for a validated \code{spec_ir}:
 mathematical model summary, serialized YAML/JSON IR, deterministic standalone
-R script (with bounded budget-capped preview execution), and Quarto \code{.qmd}
-report, each with download handlers.
+R script (with live AST safety verification, budget-capped quick preview KPI
+strip and adaptive Light/Dark plot, one-click \code{.zip} study bundle export, and
+HPC offload snippet), and Quarto \code{.qmd} report, each with download handlers.
 }
 \examples{
 ui <- mod_spec_preview_ui("preview")

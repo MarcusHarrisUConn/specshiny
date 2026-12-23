@@ -57,6 +57,7 @@ reference:
       - spec_schema_path
       - spec_total_n
       - spec_implied_intercept_sd
+      - spec_implied_supercluster_sd
       - spec_to_math
   - title: "Multi-Scenario Comparison & Template Registry"
     desc: "Compare competing study designs (DEFF, N_eff, power) and manage reusable domain templates."

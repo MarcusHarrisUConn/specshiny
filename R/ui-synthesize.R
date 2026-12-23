@@ -97,6 +97,74 @@ spec_to_controls <- function(spec) {
       spec$hierarchy$unit_name,
       spec_total_n(spec)
     )
+  } else if (levels_val == 3L) {
+    hier_ctrls <- list(
+      make_ctrl(
+        id = "n_superclusters",
+        path = "hierarchy.n_superclusters",
+        label = sprintf("Number of %ss (Level-3 K)", spec$hierarchy$supercluster_name),
+        type = "numeric",
+        value = as.integer(spec$hierarchy$n_superclusters),
+        min = 3L, max = 500L, step = 2L
+      ),
+      make_ctrl(
+        id = "n_clusters",
+        path = "hierarchy.n_clusters",
+        label = sprintf("%ss per %s (J_k)", tools::toTitleCase(spec$hierarchy$cluster_name), spec$hierarchy$supercluster_name),
+        type = "numeric",
+        value = as.integer(spec$hierarchy$n_clusters),
+        min = 2L, max = 200L, step = 1L
+      ),
+      make_ctrl(
+        id = "cluster_size",
+        path = "hierarchy.cluster_size",
+        label = sprintf("%ss per %s (mean n_jk)", tools::toTitleCase(spec$hierarchy$unit_name), spec$hierarchy$cluster_name),
+        type = "numeric",
+        value = as.integer(spec$hierarchy$cluster_size),
+        min = 2L, max = 500L, step = 1L
+      ),
+      make_ctrl(
+        id = "cluster_size_dist",
+        path = "hierarchy.cluster_size_dist",
+        label = "Cluster Size Distribution",
+        type = "select",
+        value = spec$hierarchy$cluster_size_dist %||% "fixed",
+        choices = c("fixed", "normal", "poisson")
+      ),
+      make_ctrl(
+        id = "icc",
+        path = "hierarchy.icc",
+        label = "Level-2 Intraclass Correlation (ICC_L2)",
+        type = "slider",
+        value = as.numeric(spec$hierarchy$icc),
+        min = 0, max = 0.85, step = 0.01
+      ),
+      make_ctrl(
+        id = "icc_l3",
+        path = "hierarchy.icc_l3",
+        label = "Level-3 Intraclass Correlation (ICC_L3)",
+        type = "slider",
+        value = as.numeric(spec$hierarchy$icc_l3),
+        min = 0, max = 0.85, step = 0.01
+      )
+    )
+    if (identical(spec$hierarchy$cluster_size_dist %||% "fixed", "normal")) {
+      hier_ctrls[[length(hier_ctrls) + 1L]] <- make_ctrl(
+        id = "cluster_size_sd",
+        path = "hierarchy.cluster_size_sd",
+        label = "Cluster Size SD (unbalanced)",
+        type = "numeric",
+        value = as.numeric(spec$hierarchy$cluster_size_sd),
+        min = 0.5, max = 200, step = 0.5
+      )
+    }
+    hier_sub <- sprintf(
+      "3-level nested structure (%d %ss x %d %ss x %d %ss = %d)",
+      as.integer(spec$hierarchy$n_superclusters), spec$hierarchy$supercluster_name,
+      as.integer(spec$hierarchy$n_clusters), spec$hierarchy$cluster_name,
+      as.integer(spec$hierarchy$cluster_size), spec$hierarchy$unit_name,
+      spec_total_n(spec)
+    )
   } else {
     hier_ctrls <- list(
       make_ctrl(
@@ -285,7 +353,7 @@ spec_to_controls <- function(spec) {
       )
     }
 
-    cent_choices <- if (levels_val == 2L && identical(as.integer(p$level), 1L)) {
+    cent_choices <- if ((levels_val %in% c(2L, 3L)) && identical(as.integer(p$level), 1L)) {
       c("none", "grand_mean", "group_mean")
     } else {
       c("none", "grand_mean")
@@ -362,7 +430,7 @@ spec_to_controls <- function(spec) {
     )
   }
 
-  if (levels_val == 2L) {
+  if (levels_val %in% c(2L, 3L)) {
     slopes <- spec$effects$random$slopes %||% list()
     for (sl in slopes) {
       eff_ctrls[[length(eff_ctrls) + 1L]] <- make_ctrl(
@@ -398,8 +466,10 @@ spec_to_controls <- function(spec) {
   }
   sections$effects <- list(
     id = "effects",
-    title = if (levels_val == 2L) "Fixed & Random Effects" else "Model Effects",
-    subtitle = if (levels_val == 2L) {
+    title = if (levels_val %in% c(2L, 3L)) "Fixed & Random Effects" else "Model Effects",
+    subtitle = if (levels_val == 3L) {
+      sprintf("L3 + L2 random intercepts%s", if (length(spec$effects$random$slopes) > 0L) sprintf(" + %d L2 slope(s)", length(spec$effects$random$slopes)) else "")
+    } else if (levels_val == 2L) {
       sprintf("Random intercept%s", if (length(spec$effects$random$slopes) > 0L) sprintf(" + %d random slope(s)", length(spec$effects$random$slopes)) else " only")
     } else {
       "Single-level fixed effects"
@@ -550,6 +620,8 @@ available_grid_axes_for_spec <- function(spec) {
     axes <- c(axes, "n_obs")
   } else if (is_long) {
     axes <- c(axes, "n_clusters", "icc")
+  } else if (levels_val == 3L) {
+    axes <- c(axes, "n_superclusters", "n_clusters", "cluster_size", "icc", "icc_l3")
   } else {
     axes <- c(axes, "n_clusters", "cluster_size", "icc")
   }
@@ -602,6 +674,8 @@ patch_spec_from_control <- function(spec, control_id, value) {
 
   if (control_id == "n_obs") {
     s$hierarchy$n_obs <- maybe_int(suppressWarnings(as.numeric(value)))
+  } else if (control_id == "n_superclusters") {
+    s$hierarchy$n_superclusters <- maybe_int(suppressWarnings(as.numeric(value)))
   } else if (control_id == "n_clusters") {
     s$hierarchy$n_clusters <- maybe_int(suppressWarnings(as.numeric(value)))
   } else if (control_id == "time_points") {
@@ -628,6 +702,9 @@ patch_spec_from_control <- function(spec, control_id, value) {
   } else if (control_id == "icc") {
     s$hierarchy$icc <- suppressWarnings(as.numeric(value))
     s$effects$random$intercept_sd <- NULL
+  } else if (control_id == "icc_l3") {
+    s$hierarchy$icc_l3 <- suppressWarnings(as.numeric(value))
+    s$hierarchy$supercluster_intercept_sd <- NULL
   } else if (control_id == "outcome_family") {
     fam <- as.character(value)
     s$outcome$family <- fam

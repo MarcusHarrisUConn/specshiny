@@ -1,14 +1,14 @@
 #' Migrate a `spec_ir` object to the current IR schema version
 #'
 #' Performs forward-compatible chained schema migration across IR versions
-#' (`"1.0.0"` -> `"1.1.0"` -> `"1.2.0"`), populating newly introduced fields
+#' (`"1.0.0"` -> `"1.1.0"` -> `"1.2.0"` -> `"1.3.0"`), populating newly introduced fields
 #' with explicit backwards-compatible defaults and attaching an audit trail in
 #' `attr(result, "migration_log")`. Provides crisp `specshiny_version_mismatch`
 #' diagnostics when given an unrecognized or newer future schema version.
 #'
 #' @param spec A `spec_ir` object or named list deserialized from YAML/JSON.
 #' @param target_version Character scalar target schema version (defaults to
-#'   `"1.2.0"`).
+#'   `"1.3.0"`).
 #' @param validate Logical; if `TRUE` (default), validates the migrated spec
 #'   with [assert_valid_spec_ir()].
 #'
@@ -130,6 +130,24 @@ migrate_spec_ir <- function(spec, target_version = SPEC_SCHEMA_VERSION, validate
     if (is.list(s$outcome) && !("ar1_rho" %in% names(s$outcome))) {
       s$outcome$ar1_rho <- NULL
       log_entries <- c(log_entries, "Initialized optional outcome$ar1_rho = NULL.")
+    }
+  }
+
+  # Step 3: 1.2.0 -> 1.3.0
+  if (identical(cur_ver, "1.2.0") && utils::compareVersion(target_version, "1.3.0") >= 0L) {
+    s$schema_version <- "1.3.0"
+    cur_ver <- "1.3.0"
+    log_entries <- c(log_entries, "Updated schema_version from '1.2.0' to '1.3.0'.")
+
+    if (is.list(s$hierarchy)) {
+      if (!("n_superclusters" %in% names(s$hierarchy))) s$hierarchy$n_superclusters <- NULL
+      if (!("supercluster_name" %in% names(s$hierarchy))) s$hierarchy$supercluster_name <- NULL
+      if (!("icc_l3" %in% names(s$hierarchy))) s$hierarchy$icc_l3 <- NULL
+      if (!("supercluster_intercept_sd" %in% names(s$hierarchy))) s$hierarchy$supercluster_intercept_sd <- NULL
+      log_entries <- c(
+        log_entries,
+        "Initialized optional 3-level hierarchy fields (n_superclusters, supercluster_name, icc_l3, supercluster_intercept_sd)."
+      )
     }
   }
 

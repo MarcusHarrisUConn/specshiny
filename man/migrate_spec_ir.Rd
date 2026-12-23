@@ -10,7 +10,7 @@ migrate_spec_ir(spec, target_version = SPEC_SCHEMA_VERSION, validate = TRUE)
 \item{spec}{A \code{spec_ir} object or named list deserialized from YAML/JSON.}
 
 \item{target_version}{Character scalar target schema version (defaults to
-\code{"1.2.0"}).}
+\code{"1.3.0"}).}
 
 \item{validate}{Logical; if \code{TRUE} (default), validates the migrated spec
 with \code{\link[=assert_valid_spec_ir]{assert_valid_spec_ir()}}.}
@@ -21,7 +21,7 @@ vector \code{attr(result, "migration_log")} recording applied migration steps.
 }
 \description{
 Performs forward-compatible chained schema migration across IR versions
-(\code{"1.0.0"} -> \code{"1.1.0"} -> \code{"1.2.0"}), populating newly introduced fields
+(\code{"1.0.0"} -> \code{"1.1.0"} -> \code{"1.2.0"} -> \code{"1.3.0"}), populating newly introduced fields
 with explicit backwards-compatible defaults and attaching an audit trail in
 \code{attr(result, "migration_log")}. Provides crisp \code{specshiny_version_mismatch}
 diagnostics when given an unrecognized or newer future schema version.

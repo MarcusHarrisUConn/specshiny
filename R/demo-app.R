@@ -53,6 +53,21 @@ spec_presets <- function() {
         "ICC 0.4, AR(1) correlation 0.35, growth slope 0.3, random slope for time,",
         "treatment effect 0.25, 25% monotone dropout, 250 replications"
       )
+    ),
+    three_level_mlm = list(
+      label = "3-Level Nested District-School-Student MLM",
+      prompt = paste(
+        "3-level multilevel power simulation with 20 districts, 5 schools per district,",
+        "20 students per school, level-2 ICC 0.15, level-3 ICC 0.08,",
+        "level-2 treatment effect 0.35, pretest effect 0.45, 200 replications"
+      )
+    ),
+    poisson_count_mlm = list(
+      label = "2-Level Poisson Count Mixed Model (Log Link)",
+      prompt = paste(
+        "2-level multilevel study with 40 clinics, 20 patients per clinic, ICC 0.15,",
+        "Poisson count outcome, treatment effect 0.35, x1 effect 0.20, 200 replications"
+      )
     )
   )
 }
@@ -80,8 +95,8 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
 
   dark_toggle <- if (exists("input_dark_mode", envir = asNamespace("bslib"), inherits = FALSE)) {
     htmltools::tags$div(
-      class = "d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill ms-auto",
-      style = "font-size: 0.84rem; font-weight: 600; line-height: 1; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.35); color: #ffffff;",
+      class = "d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill ms-auto flex-shrink-0",
+      style = "font-size: 0.84rem; font-weight: 600; line-height: 1; white-space: nowrap; flex-shrink: 0; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.35); color: #ffffff;",
       htmltools::tags$span("Light / Dark"),
       bslib::input_dark_mode(id = "color_mode", mode = "light")
     )
@@ -114,11 +129,12 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
   app_theme <- bslib::bs_add_rules(
     app_theme,
     paste(
+      "html, body { max-width: 100%; overflow-x: hidden; }",
       "body { background: radial-gradient(circle at 12% 0%, rgba(3, 105, 161, 0.08), transparent 38%), radial-gradient(circle at 92% 10%, rgba(79, 70, 229, 0.08), transparent 36%), #f3f7fc; }",
       "[data-bs-theme='dark'] { --bs-primary: #38bdf8; --bs-primary-rgb: 56, 189, 248; --bs-link-color: #38bdf8; --bs-link-hover-color: #7dd3fc; }",
       "[data-bs-theme='dark'] body { background: radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.14), transparent 40%), radial-gradient(circle at 92% 10%, rgba(129, 140, 248, 0.14), transparent 38%), #0c1220; }",
-      ".navbar, .bslib-page-title { background: linear-gradient(120deg, #0c4a6e 0%, #0369a1 52%, #4f46e5 100%) !important; color: #ffffff !important; box-shadow: 0 4px 18px rgba(3, 105, 161, 0.22); border-bottom: none !important; }",
-      ".navbar .container-fluid, .bslib-page-title { width: 100%; }",
+      ".navbar, .bslib-page-title { background: linear-gradient(120deg, #0c4a6e 0%, #0369a1 52%, #4f46e5 100%) !important; color: #ffffff !important; box-shadow: 0 4px 18px rgba(3, 105, 161, 0.22); border-bottom: none !important; max-width: 100%; overflow: hidden; box-sizing: border-box; }",
+      ".navbar .container-fluid, .bslib-page-title { width: 100%; max-width: 100%; box-sizing: border-box; }",
       ".bslib-sidebar-layout > .sidebar { background: rgba(255, 255, 255, 0.92); border-right: 1px solid rgba(3, 105, 161, 0.16); }",
       "[data-bs-theme='dark'] .bslib-sidebar-layout > .sidebar { background: rgba(17, 25, 42, 0.94); border-right: 1px solid rgba(129, 140, 248, 0.28); }",
       ".card { border-radius: 12px !important; border: 1px solid rgba(3, 105, 161, 0.16) !important; box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); overflow: hidden; }",
@@ -150,15 +166,20 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
 
   ui <- bslib::page_sidebar(
     title = htmltools::tags$div(
-      class = "d-flex justify-content-between align-items-center w-100 gap-3",
+      class = "d-flex justify-content-between align-items-center w-100 gap-2 flex-nowrap",
+      style = "min-width: 0; max-width: 100%;",
       htmltools::tags$span(
         class = "fw-bold d-inline-flex align-items-center gap-2",
+        style = "min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;",
         htmltools::tags$span(
-          class = "badge rounded-pill",
+          class = "badge rounded-pill flex-shrink-0",
           style = "background: rgba(255,255,255,0.22); color: #ffffff; font-size: 0.72rem; letter-spacing: 0.04em;",
           "STUDIO"
         ),
-        "specshiny: Neuro-Symbolic Statistical Study Designer"
+        htmltools::tags$span(
+          style = "overflow: hidden; text-overflow: ellipsis; white-space: nowrap;",
+          "specshiny: Neuro-Symbolic Statistical Study Designer"
+        )
       ),
       dark_toggle
     ),
@@ -183,10 +204,11 @@ specshiny_demo_app <- function(translator = translator_rule(), initial_prompt = 
     spec_rv <- shiny::reactiveVal(init_translation$spec)
     last_diff_rv <- shiny::reactiveVal(NULL)
     hist_stack <- spec_history(initial_spec = init_translation$spec)
+    color_mode_r <- shiny::reactive(input$color_mode %||% "light")
 
     mod_spec_composer_server("composer", spec_rv = spec_rv, translator = translator, last_diff_rv = last_diff_rv)
     mod_spec_controls_server("controls", spec_rv = spec_rv, last_diff_rv = last_diff_rv, history = hist_stack)
-    mod_spec_preview_server("preview", spec_rv = spec_rv, last_diff_rv = last_diff_rv)
+    mod_spec_preview_server("preview", spec_rv = spec_rv, last_diff_rv = last_diff_rv, color_mode = color_mode_r)
   }
 
   shiny::shinyApp(ui = ui, server = server)

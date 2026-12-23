@@ -1,4 +1,4 @@
-schema_version: 1.2.0
+schema_version: 1.3.0
 metadata:
   title: 2-Level School Linear Power Simulation (Random Slopes)
   description: Compiled from natural-language prompt via rule-based translator.

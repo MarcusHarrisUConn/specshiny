@@ -7,10 +7,11 @@
 spec_implied_intercept_sd(spec)
 }
 \arguments{
-\item{spec}{A \code{spec_ir} object with \code{hierarchy$levels == 2L}.}
+\item{spec}{A \code{spec_ir} object with \code{hierarchy$levels \%in\% c(2L, 3L)}.}
 }
 \value{
-Numeric scalar random intercept standard deviation, or \code{0} for 1-level specs.
+Numeric scalar level-2 random intercept standard deviation, or \code{0}
+for 1-level specs.
 }
 \description{
 Compute implied level-2 random intercept SD from ICC and outcome scale

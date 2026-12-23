@@ -183,6 +183,79 @@ builtin_spec_templates <- function() {
           simulation = list(n_reps = 500L, seed = 2026L, alpha = 0.05)
         )
       }
+    ),
+    three_level_mlm = list(
+      name = "three_level_mlm",
+      source = "builtin",
+      category = "multilevel",
+      description = "3-level nested district-school-student power simulation (20 districts x 5 schools/district x 20 students, ICC_L2 = 0.15, ICC_L3 = 0.08, level-2 treatment + student pretest).",
+      builder = function() {
+        new_spec_ir(
+          title = "3-Level Nested District-School-Student MLM",
+          description = "Three-level hierarchical power simulation with school-level randomization nested within school districts.",
+          design_type = "three_level_mlm",
+          hierarchy = list(
+            levels = 3L,
+            n_superclusters = 20L,
+            supercluster_name = "district",
+            n_clusters = 5L,
+            cluster_size = 20L,
+            cluster_size_dist = "fixed",
+            cluster_name = "school",
+            unit_name = "student",
+            icc = 0.15,
+            icc_l3 = 0.08
+          ),
+          predictors = list(
+            spec_predictor("treatment", level = 2L, distribution = "binary", prob = 0.5, role = "treatment"),
+            spec_predictor("pretest", level = 1L, distribution = "normal", mean = 0, sd = 1, centering = "grand_mean", role = "covariate")
+          ),
+          outcome = list(name = "y", family = "gaussian", link = "identity", residual_sd = 1.0, error_dist = "normal"),
+          effects = list(
+            intercept = 0,
+            fixed = list(treatment = 0.35, pretest = 0.45),
+            focal_predictor = "treatment",
+            random = list(intercept = TRUE, slopes = list())
+          ),
+          missingness = list(mechanism = "none", rate = 0),
+          simulation = list(n_reps = 200L, seed = 2026L, alpha = 0.05)
+        )
+      }
+    ),
+    poisson_count_mlm = list(
+      name = "poisson_count_mlm",
+      source = "builtin",
+      category = "glm",
+      description = "2-level Poisson log-link count mixed model (40 clinics x 20 patients, ICC 0.15, treatment log-rate effect 0.35 + continuous covariate x1).",
+      builder = function() {
+        new_spec_ir(
+          title = "2-Level Poisson Count Mixed-Model Study",
+          description = "Clustered count outcome power study using a Poisson log-link generalized linear mixed model.",
+          design_type = "multilevel_sim",
+          hierarchy = list(
+            levels = 2L,
+            n_clusters = 40L,
+            cluster_size = 20L,
+            cluster_size_dist = "fixed",
+            cluster_name = "clinic",
+            unit_name = "patient",
+            icc = 0.15
+          ),
+          predictors = list(
+            spec_predictor("treatment", level = 1L, distribution = "binary", prob = 0.5, role = "treatment"),
+            spec_predictor("x1", level = 1L, distribution = "normal", mean = 0, sd = 1, role = "covariate")
+          ),
+          outcome = list(name = "y", family = "poisson", link = "log"),
+          effects = list(
+            intercept = 0.5,
+            fixed = list(treatment = 0.35, x1 = 0.20),
+            focal_predictor = "treatment",
+            random = list(intercept = TRUE, slopes = list())
+          ),
+          missingness = list(mechanism = "none", rate = 0),
+          simulation = list(n_reps = 200L, seed = 2026L, alpha = 0.05)
+        )
+      }
     )
   )
 }

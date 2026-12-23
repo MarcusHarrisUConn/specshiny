@@ -107,12 +107,20 @@ compare_specs <- function(...,
     nm <- scen_names[[i]]
     sp <- specs[[i]]
     lvls <- as.integer(sp$hierarchy$levels)
-    n_cl <- if (lvls == 2L) as.integer(sp$hierarchy$n_clusters) else NA_integer_
-    cs <- if (lvls == 2L) as.integer(sp$hierarchy$cluster_size) else NA_integer_
-    cs_dist <- if (lvls == 2L) as.character(sp$hierarchy$cluster_size_dist %||% "fixed") else "none"
+    is_ml <- lvls %in% c(2L, 3L)
+    n_cl_per_sc <- if (lvls == 3L) as.integer(sp$hierarchy$n_clusters) else NA_integer_
+    n_cl <- if (lvls == 3L) {
+      as.integer(as.numeric(sp$hierarchy$n_superclusters) * as.numeric(sp$hierarchy$n_clusters))
+    } else if (lvls == 2L) {
+      as.integer(sp$hierarchy$n_clusters)
+    } else {
+      NA_integer_
+    }
+    cs <- if (is_ml) as.integer(sp$hierarchy$cluster_size) else NA_integer_
+    cs_dist <- if (is_ml) as.character(sp$hierarchy$cluster_size_dist %||% "fixed") else "none"
 
     # Exact cluster-size moments accounting for left-censoring at min_nj
-    min_nj <- if (lvls == 2L) {
+    min_nj <- if (is_ml) {
       max(2L, as.integer(isTRUE(sp$effects$random$intercept)) + length(sp$effects$random$slopes %||% list()) + 1L)
     } else {
       1L
@@ -150,18 +158,22 @@ compare_specs <- function(...,
       total_n <- as.numeric(spec_total_n(sp))
     }
 
-    icc_v <- if (lvls == 2L) as.numeric(sp$hierarchy$icc %||% 0) else 0
+    icc_v <- if (is_ml) as.numeric(sp$hierarchy$icc %||% 0) else 0
+    icc_l3_v <- if (lvls == 3L) as.numeric(sp$hierarchy$icc_l3 %||% 0) else 0
     deff <- if (lvls == 1L) {
       1
+    } else if (lvls == 3L) {
+      1 + (eff_mean_cs * (1 + cv^2) - 1) * (icc_v + icc_l3_v) + eff_mean_cs * (as.numeric(n_cl_per_sc) - 1) * icc_l3_v
     } else {
       1 + (eff_mean_cs * (1 + cv^2) - 1) * icc_v
     }
     n_eff <- as.numeric(total_n) / deff
 
     v1 <- outcome_level1_variance(sp$outcome)
-    v2 <- if (lvls == 2L) spec_implied_intercept_sd(sp)^2 else 0
-    v_tot <- v1 + v2
-    prop_l2 <- if (v_tot > 0) v2 / v_tot else 0
+    v2 <- if (is_ml) spec_implied_intercept_sd(sp)^2 else 0
+    v3 <- if (lvls == 3L) spec_implied_supercluster_sd(sp)^2 else 0
+    v_tot <- v1 + v2 + v3
+    prop_l2 <- if (v_tot > 0) (v2 + v3) / v_tot else 0
 
     ar1_v <- if (identical(sp$design_type, "longitudinal_growth") && !is.null(sp$outcome$ar1_rho)) {
       as.numeric(sp$outcome$ar1_rho)

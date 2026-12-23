@@ -166,7 +166,12 @@ flatten_spec_for_diff <- function(spec, ignore_rationale = TRUE, ignore_metadata
   }
 
   if (is.list(spec$hierarchy)) {
-    for (k in c("levels", "n_obs", "n_clusters", "cluster_size", "cluster_size_dist", "cluster_size_sd", "time_points", "time_spacing", "cluster_name", "unit_name", "icc")) {
+    for (k in c(
+      "levels", "n_obs", "n_superclusters", "supercluster_name",
+      "n_clusters", "cluster_size", "cluster_size_dist", "cluster_size_sd",
+      "time_points", "time_spacing", "cluster_name", "unit_name",
+      "icc", "icc_l3", "supercluster_intercept_sd"
+    )) {
       add_val(paste0("hierarchy.", k), spec$hierarchy[[k]])
     }
   }

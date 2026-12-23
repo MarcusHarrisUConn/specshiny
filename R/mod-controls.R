@@ -351,14 +351,26 @@ default_grid_values_for_axis <- function(spec, axis) {
   if (axis == "n_obs") {
     base <- as.integer(spec$hierarchy$n_obs)
     unique(pmax(10L, as.integer(round(c(0.5, 1, 1.5) * base))))
+  } else if (axis == "n_superclusters") {
+    base <- as.integer(spec$hierarchy$n_superclusters)
+    unique(pmax(6L, as.integer(round(c(0.5, 1, 1.5) * base))))
   } else if (axis == "n_clusters") {
     base <- as.integer(spec$hierarchy$n_clusters)
-    unique(pmax(10L, as.integer(round(c(0.5, 1, 1.5) * base))))
+    min_cl <- if (identical(as.integer(spec$hierarchy$levels), 3L)) 2L else 10L
+    unique(pmax(min_cl, as.integer(round(c(0.5, 1, 1.5) * base))))
   } else if (axis == "cluster_size") {
     base <- as.integer(spec$hierarchy$cluster_size)
     unique(pmax(5L, as.integer(round(c(0.5, 1, 1.5) * base))))
   } else if (axis == "icc") {
-    c(0.1, 0.2, 0.3)
+    if (identical(as.integer(spec$hierarchy$levels), 3L)) {
+      max_allowed <- max(0.05, 0.85 - as.numeric(spec$hierarchy$icc_l3 %||% 0))
+      unique(pmin(max_allowed, c(0.05, 0.15, 0.25)))
+    } else {
+      c(0.1, 0.2, 0.3)
+    }
+  } else if (axis == "icc_l3") {
+    max_allowed <- max(0.05, 0.85 - as.numeric(spec$hierarchy$icc %||% 0))
+    unique(pmin(max_allowed, c(0.05, 0.10, 0.15)))
   } else if (axis == "focal_effect") {
     c(0.2, 0.35, 0.5)
   } else if (axis == "residual_sd") {

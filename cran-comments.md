@@ -1,15 +1,24 @@
 ## R CMD check results
 
-Checked locally on macOS (`aarch64-apple-darwin23`, R 4.6.1) with `_R_CHECK_FORCE_SUGGESTS_=false` and `_R_CHECK_LIMIT_CORES_=true`, and across 5 GitHub Actions platforms (`windows-latest`, `macos-latest`, and `ubuntu-latest` on R `devel`, `release`, and `oldrel-1`):
+Checked locally on macOS (`aarch64-apple-darwin23`, R 4.6.1) with `_R_CHECK_FORCE_SUGGESTS_=false`, `_R_CHECK_LIMIT_CORES_=true`, and `_R_CHECK_CRAN_INCOMING_REMOTE_=true`:
 
-* `R CMD check --as-cran` (including PDF reference manual and all 5 vignettes, with `_R_CHECK_FORCE_SUGGESTS_=false` and `_R_CHECK_LIMIT_CORES_=true`): `0 errors | 0 warnings | 1 note` (`New submission`)
+* `R CMD check` (local full check including PDF reference manual and all 5 vignettes): `0 errors | 0 warnings | 0 notes`
+* `R CMD check --no-manual --as-cran` (with `_R_CHECK_CRAN_INCOMING_REMOTE_=true`, `_R_CHECK_LIMIT_CORES_=true`, and `_R_CHECK_FORCE_SUGGESTS_=false`): `0 errors | 0 warnings | 1 note` (`New submission`)
 * `urlchecker::url_check()`: `0 issues` (all 13 URLs verified cleanly)
 * `spelling::spell_check_package()`: `0 misspellings`
-* `testthat::test_local()`: 1,149 assertions across 14 test files pass with `0 failures | 0 warnings | 0 skips`
+* `testthat::test_local()`: 1,273 assertions across 15 test files pass with `0 failures | 0 warnings | 0 skips` (93.31% line coverage)
 
 ## Method References
 
 This package implements an original neuro-symbolic specification architecture, dynamic 'bslib'/'shiny' interface synthesizer, static abstract syntax tree verifier, and deterministic study compiler; there is no published journal article describing the package architecture itself. The cluster design-effect calculation in `compare_specs()` uses the standard design effect formulation for unequal cluster sizes from Kish (1965) and Eldridge, Ashby, and Kerry (2006) <doi:10.1093/ije/dyl129>.
+
+## Release summary (0.7.0)
+
+* Upgraded `mod_spec_preview_ui()` and `mod_spec_preview_server()` with a 4-card preview KPI strip (`Empirical Power`, `Mean Estimate`, `Bias`, and `95% CI Coverage`), an adaptive Light/Dark base-graphics `plotOutput()` (rendering empirical power curves across up to 3 budget-capped grid levels when a parameter grid is active, or a sampling distribution of focal estimates otherwise, with zero external plotting dependencies), a live static AST safety verification badge, a one-click `.zip` study bundle download handler via `export_spec_bundle()` in `tempdir()` with full cleanup, and an expandable `slurmpilot` HPC handoff snippet.
+* Extended the typed specification IR grammar to `"1.3.0"` (with backward-compatible chained migration `"1.0.0" -> "1.1.0" -> "1.2.0" -> "1.3.0"`) adding 3-level nested multilevel designs (`design_type = "three_level_mlm"`, `n_superclusters`, `supercluster_name`, `icc_l3`, `supercluster_intercept_sd`, and exported helper `spec_implied_supercluster_sd()`) across validation, math/LaTeX rendering, dynamic UI synthesis, natural-language translation and refinement, 3-level design-effect comparison in `compare_specs()`, AST-verified R script compilation, Quarto reporting, and bounded preview simulation.
+* Added two new built-in study presets and domain templates to both `spec_presets()` and `list_spec_templates()`: `three_level_mlm` and `poisson_count_mlm`.
+* Hardened `specshiny_demo_app()` header responsiveness so the Light/Dark toggle never clips horizontally, and added base R packages `graphics` and `grDevices` to `Imports` (zero new external dependencies).
+* All offline tests, examples, and 5 vignettes run without network access, respect `<= 2` CPU cores, write strictly to `tempdir()` with full cleanup, and preserve global `.Random.seed`, `RNGkind()`, options, and session template registry state.
 
 ## Release summary (0.6.0)
 

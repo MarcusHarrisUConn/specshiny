@@ -185,7 +185,7 @@ spec_system_prompt <- function(mode = c("create", "refine")) {
     "2. NEVER emit executable R code, shell commands, unknown extra JSON properties, or prose outside the JSON object.",
     sprintf("3. schema_version must be '%s'. design_type must be one of: %s.", ver, designs),
     "4. All variable identifiers must be pure ASCII matching ^[A-Za-z][A-Za-z0-9_]*$ (<= 64 chars) and avoid R reserved words.",
-    "5. Enforce statistical sanity: positive SDs, ICC in [0, 1), positive-definite corr_matrix/predictor_corr, level-1 predictors only for random slopes, missingness rate in [0, 0.95).",
+    "5. Enforce statistical sanity: positive SDs, ICC in [0, 1) (and icc + icc_l3 < 1 for 3-level), positive-definite corr_matrix/predictor_corr, level-1 predictors only for random slopes, missingness rate in [0, 0.95).",
     "6. Document every inferred default in spec.defaults_rationale as dotted-path -> plain-language explanation.",
     sep = "\n"
   )

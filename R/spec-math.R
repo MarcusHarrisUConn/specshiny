@@ -65,7 +65,16 @@ spec_to_math <- function(spec) {
   slope_preds <- vapply(rand$slopes, `[[`, character(1), "predictor")
 
   # R model formula
-  if (levels_val == 2L && (isTRUE(rand$intercept) || length(slope_preds) > 0L)) {
+  if (levels_val == 3L && (isTRUE(rand$intercept) || length(slope_preds) > 0L)) {
+    re_l2_terms <- c(if (isTRUE(rand$intercept)) "1" else "0", slope_preds)
+    re_l2_str <- sprintf("(%s | %s)", paste(re_l2_terms, collapse = " + "), spec$hierarchy$cluster_name)
+    re_parts <- if (isTRUE(rand$intercept)) {
+      c(sprintf("(1 | %s)", spec$hierarchy$supercluster_name), re_l2_str)
+    } else {
+      re_l2_str
+    }
+    formula_str <- sprintf("%s ~ %s + %s", y_name, fixed_rhs, paste(re_parts, collapse = " + "))
+  } else if (levels_val == 2L && (isTRUE(rand$intercept) || length(slope_preds) > 0L)) {
     re_terms <- character()
     if (isTRUE(rand$intercept)) {
       re_terms <- c(re_terms, "1")
@@ -91,10 +100,19 @@ spec_to_math <- function(spec) {
   )
 
   # Build fixed + interaction terms in LaTeX
-  idx_sub <- if (levels_val == 2L) "ij" else "i"
+  idx_sub <- if (levels_val == 3L) "ijk" else if (levels_val == 2L) "ij" else "i"
+  pred_sub_for_level <- function(pl) {
+    if (levels_val == 3L) {
+      if (identical(pl, 3L)) "k" else if (identical(pl, 2L)) "jk" else "ijk"
+    } else if (levels_val == 2L) {
+      if (identical(pl, 2L)) "j" else "ij"
+    } else {
+      "i"
+    }
+  }
   fixed_latex_terms <- vapply(seq_along(spec$predictors), function(k) {
     p <- spec$predictors[[k]]
-    p_sub <- if (levels_val == 2L && identical(as.integer(p$level), 2L)) "j" else idx_sub
+    p_sub <- pred_sub_for_level(as.integer(p$level))
     pname_tex <- escape_latex_ident(p$name)
     sprintf("\\beta_{%d}\\,\\text{%s}_{%s}", k, pname_tex, p_sub)
   }, character(1))
@@ -108,8 +126,8 @@ spec_to_math <- function(spec) {
   if (length(inters) > 0L) {
     for (m in seq_along(inters)) {
       ct <- canonical_interaction_terms(inters[[m]]$terms, pred_names)
-      s1 <- if (levels_val == 2L && identical(pred_levels[[ct[[1L]]]], 2L)) "j" else idx_sub
-      s2 <- if (levels_val == 2L && identical(pred_levels[[ct[[2L]]]], 2L)) "j" else idx_sub
+      s1 <- pred_sub_for_level(as.integer(pred_levels[[ct[[1L]]]]))
+      s2 <- pred_sub_for_level(as.integer(pred_levels[[ct[[2L]]]]))
       fixed_latex_terms <- c(
         fixed_latex_terms,
         sprintf("\\gamma_{%d}\\,\\text{%s}_{%s}\\text{%s}_{%s}",
@@ -155,6 +173,78 @@ spec_to_math <- function(spec) {
         lines,
         sprintf("\\text{%s}_i &\\sim %s", y_tex, dist_tex),
         sprintf("%s(\\mu_i) &= \\beta_0 + %s", link_prefix, paste(fixed_latex_terms, collapse = " + "))
+      )
+    }
+  } else if (levels_val == 3L) {
+    re_latex_terms <- character()
+    if (isTRUE(rand$intercept)) {
+      re_latex_terms <- c(re_latex_terms, "v_{0k}", "u_{0jk}")
+    }
+    for (s_idx in seq_along(slope_preds)) {
+      re_latex_terms <- c(re_latex_terms, sprintf("u_{%d,jk}\\,\\text{%s}_{ijk}", s_idx, escape_latex_ident(slope_preds[[s_idx]])))
+    }
+    re_part <- if (length(re_latex_terms) > 0L) paste0(" + ", paste(re_latex_terms, collapse = " + ")) else ""
+
+    if (spec$outcome$family == "gaussian") {
+      lines <- c(
+        lines,
+        sprintf("\\text{%s}_{ijk} &= \\beta_0 + %s%s + \\varepsilon_{ijk}, \\quad %s",
+                y_tex, paste(fixed_latex_terms, collapse = " + "), re_part, err_tex)
+      )
+    } else {
+      dist_tex <- if (spec$outcome$family == "binomial") "\\text{Bernoulli}(\\mu_{ijk})" else "\\text{Poisson}(\\mu_{ijk})"
+      lines <- c(
+        lines,
+        sprintf("\\text{%s}_{ijk} &\\sim %s", y_tex, dist_tex),
+        sprintf("%s(\\mu_{ijk}) &= \\beta_0 + %s%s", link_prefix, paste(fixed_latex_terms, collapse = " + "), re_part)
+      )
+    }
+
+    tau0_l2 <- spec_implied_intercept_sd(spec)
+    tau0_l3 <- spec_implied_supercluster_sd(spec)
+    q_rand <- as.integer(isTRUE(rand$intercept)) + length(slope_preds)
+    cs_dist <- spec$hierarchy$cluster_size_dist %||% "fixed"
+    nj_tex <- switch(
+      cs_dist,
+      fixed = sprintf("n_{jk} = %d", as.integer(spec$hierarchy$cluster_size)),
+      normal = sprintf("n_{jk} \\sim \\mathcal{N}_+(%d, %s^2)", as.integer(spec$hierarchy$cluster_size), format(round(spec$hierarchy$cluster_size_sd, 2), trim = TRUE)),
+      poisson = sprintf("n_{jk} \\sim \\text{Poisson}_+(%d)", as.integer(spec$hierarchy$cluster_size))
+    )
+
+    if (isTRUE(rand$intercept)) {
+      lines <- c(
+        lines,
+        sprintf("v_{0k} &\\sim \\mathcal{N}(0, %s^2) \\quad (\\text{ICC}_{L3} = %s, \\; K = %d)",
+                format(round(tau0_l3, 4), trim = TRUE),
+                format(round(spec$hierarchy$icc_l3, 4), trim = TRUE),
+                as.integer(spec$hierarchy$n_superclusters))
+      )
+    }
+    if (q_rand == 1L && isTRUE(rand$intercept)) {
+      lines <- c(
+        lines,
+        sprintf("u_{0jk} &\\sim \\mathcal{N}(0, %s^2) \\quad (\\text{ICC}_{L2} = %s, \\; J_k = %d, \\; %s)",
+                format(round(tau0_l2, 4), trim = TRUE),
+                format(round(spec$hierarchy$icc, 4), trim = TRUE),
+                as.integer(spec$hierarchy$n_clusters),
+                nj_tex)
+      )
+    } else if (q_rand > 1L) {
+      sd_vec <- c(
+        if (isTRUE(rand$intercept)) tau0_l2 else numeric(),
+        vapply(rand$slopes, function(s) as.numeric(s$sd), numeric(1))
+      )
+      u_vec_names <- c(
+        if (isTRUE(rand$intercept)) "u_{0jk}" else character(),
+        sprintf("u_{%d,jk}", seq_along(slope_preds))
+      )
+      lines <- c(
+        lines,
+        sprintf("(%s)^\\top &\\sim \\mathcal{N}(\\mathbf{0}, \\boldsymbol{\\Sigma}), \\quad \\text{diag}(\\boldsymbol{\\Sigma})^{1/2} = (%s), \\; J_k = %d, \\; %s",
+                paste(u_vec_names, collapse = ", "),
+                paste(format(round(sd_vec, 4), trim = TRUE), collapse = ", "),
+                as.integer(spec$hierarchy$n_clusters),
+                nj_tex)
       )
     }
   } else {
@@ -268,7 +358,21 @@ spec_to_math <- function(spec) {
   latex_str <- paste0("\\begin{aligned}\n", paste(lines, collapse = " \\\\\n"), "\n\\end{aligned}")
 
   # Concise plain-text summary
-  hier_txt <- if (levels_val == 2L) {
+  hier_txt <- if (levels_val == 3L) {
+    cs_dist <- spec$hierarchy$cluster_size_dist %||% "fixed"
+    cs_note <- switch(
+      cs_dist,
+      fixed = sprintf("%d %ss", spec$hierarchy$cluster_size, spec$hierarchy$unit_name),
+      normal = sprintf("unbalanced Normal(mean=%d, sd=%s) %ss", spec$hierarchy$cluster_size, format(spec$hierarchy$cluster_size_sd), spec$hierarchy$unit_name),
+      poisson = sprintf("unbalanced Poisson(mean=%d) %ss", spec$hierarchy$cluster_size, spec$hierarchy$unit_name)
+    )
+    sprintf(
+      "3-level (%d %ss x %d %ss/%s x %s, expected N = %d, ICC_L2 = %.2f, ICC_L3 = %.2f)",
+      spec$hierarchy$n_superclusters, spec$hierarchy$supercluster_name,
+      spec$hierarchy$n_clusters, spec$hierarchy$cluster_name, spec$hierarchy$supercluster_name,
+      cs_note, spec_total_n(spec), spec$hierarchy$icc, spec$hierarchy$icc_l3
+    )
+  } else if (levels_val == 2L) {
     cs_dist <- spec$hierarchy$cluster_size_dist %||% "fixed"
     cs_note <- switch(
       cs_dist,

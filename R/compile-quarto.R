@@ -60,7 +60,15 @@ compile_quarto_report <- function(spec,
   )
 
   # Design overview table
-  hier_desc <- if (levels_val == 2L) {
+  hier_desc <- if (levels_val == 3L) {
+    sprintf(
+      "3-level (%d %ss x %d %ss/%s x %d %ss; total N = %d; ICC_L2 = %s, ICC_L3 = %s)",
+      spec$hierarchy$n_superclusters, spec$hierarchy$supercluster_name,
+      spec$hierarchy$n_clusters, spec$hierarchy$cluster_name, spec$hierarchy$supercluster_name,
+      spec$hierarchy$cluster_size, spec$hierarchy$unit_name,
+      spec_total_n(spec), format(spec$hierarchy$icc), format(spec$hierarchy$icc_l3)
+    )
+  } else if (levels_val == 2L) {
     sprintf("2-level (%d %ss x %d %ss; total N = %d; ICC = %s)",
             spec$hierarchy$n_clusters, spec$hierarchy$cluster_name,
             spec$hierarchy$cluster_size, spec$hierarchy$unit_name,

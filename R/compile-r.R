@@ -155,6 +155,19 @@ build_cfg_block <- function(spec, focal) {
 
   if (levels_val == 1L) {
     lines <- c(lines, sprintf("  n_obs = %s,", fmt_int(spec$hierarchy$n_obs)))
+  } else if (levels_val == 3L) {
+    cs_dist <- spec$hierarchy$cluster_size_dist %||% "fixed"
+    lines <- c(
+      lines,
+      sprintf("  n_superclusters = %s,", fmt_int(spec$hierarchy$n_superclusters)),
+      sprintf("  n_clusters = %s,", fmt_int(spec$hierarchy$n_clusters)),
+      sprintf("  cluster_size = %s,", fmt_int(spec$hierarchy$cluster_size)),
+      sprintf("  cluster_size_dist = %s,", deparse1(cs_dist)),
+      if (identical(cs_dist, "normal")) sprintf("  cluster_size_sd = %s,", fmt_num(spec$hierarchy$cluster_size_sd)) else NULL,
+      sprintf("  icc = %s,", fmt_num(spec$hierarchy$icc)),
+      sprintf("  icc_l3 = %s,", fmt_num(spec$hierarchy$icc_l3)),
+      if (!is.null(spec$hierarchy$supercluster_intercept_sd)) sprintf("  supercluster_intercept_sd = %s,", fmt_num(spec$hierarchy$supercluster_intercept_sd)) else NULL
+    )
   } else {
     cs_dist <- spec$hierarchy$cluster_size_dist %||% "fixed"
     lines <- c(
@@ -215,7 +228,7 @@ build_cfg_block <- function(spec, focal) {
     lines <- c(lines, sprintf("  predictor_corr = %s,", fmt_matrix(spec$predictor_corr)))
   }
 
-  if (levels_val == 2L) {
+  if (levels_val %in% c(2L, 3L)) {
     if (!is.null(spec$effects$random$intercept_sd)) {
       lines <- c(lines, sprintf("  intercept_sd = %s,", fmt_num(spec$effects$random$intercept_sd)))
     }
@@ -277,6 +290,7 @@ build_dgp_block <- function(spec) {
   fam <- spec$outcome$family
   lnk <- spec$outcome$link
   cl_name <- spec$hierarchy$cluster_name
+  scl_name <- spec$hierarchy$supercluster_name
 
   lines <- c(
     "# --- 2. Data-Generating Process ---",
@@ -289,6 +303,46 @@ build_dgp_block <- function(spec) {
       "  n <- as.integer(params$n_obs)",
       "  dat <- data.frame(row_id = seq_len(n))"
     )
+  } else if (levels_val == 3L) {
+    cs_dist <- spec$hierarchy$cluster_size_dist %||% "fixed"
+    q_rand_min <- max(2L, as.integer(isTRUE(spec$effects$random$intercept)) + length(spec$effects$random$slopes %||% list()) + 1L)
+    lines <- c(
+      lines,
+      "  n_superclusters <- as.integer(params$n_superclusters)",
+      "  n_clusters <- as.integer(params$n_clusters)",
+      "  n_clusters_total <- n_superclusters * n_clusters",
+      "  cluster_super_idx <- rep(seq_len(n_superclusters), each = n_clusters)",
+      "  cluster_size <- as.integer(params$cluster_size)"
+    )
+    if (identical(cs_dist, "normal")) {
+      lines <- c(
+        lines,
+        sprintf("  min_nj <- %dL", q_rand_min),
+        "  cluster_sizes <- pmax(min_nj, as.integer(round(stats::rnorm(n_clusters_total, mean = cluster_size, sd = params$cluster_size_sd))))",
+        "  n <- sum(cluster_sizes)",
+        "  cluster_idx <- rep(seq_len(n_clusters_total), times = cluster_sizes)",
+        "  supercluster_idx <- cluster_super_idx[cluster_idx]",
+        sprintf("  dat <- data.frame(%s = factor(supercluster_idx), %s = factor(cluster_idx))", scl_name, cl_name)
+      )
+    } else if (identical(cs_dist, "poisson")) {
+      lines <- c(
+        lines,
+        sprintf("  min_nj <- %dL", q_rand_min),
+        "  cluster_sizes <- pmax(min_nj, stats::rpois(n_clusters_total, lambda = cluster_size))",
+        "  n <- sum(cluster_sizes)",
+        "  cluster_idx <- rep(seq_len(n_clusters_total), times = cluster_sizes)",
+        "  supercluster_idx <- cluster_super_idx[cluster_idx]",
+        sprintf("  dat <- data.frame(%s = factor(supercluster_idx), %s = factor(cluster_idx))", scl_name, cl_name)
+      )
+    } else {
+      lines <- c(
+        lines,
+        "  n <- n_clusters_total * cluster_size",
+        "  cluster_idx <- rep(seq_len(n_clusters_total), each = cluster_size)",
+        "  supercluster_idx <- cluster_super_idx[cluster_idx]",
+        sprintf("  dat <- data.frame(%s = factor(supercluster_idx), %s = factor(cluster_idx))", scl_name, cl_name)
+      )
+    }
   } else {
     cs_dist <- spec$hierarchy$cluster_size_dist %||% "fixed"
     q_rand_min <- max(2L, as.integer(isTRUE(spec$effects$random$intercept)) + length(spec$effects$random$slopes %||% list()) + 1L)
@@ -329,9 +383,10 @@ build_dgp_block <- function(spec) {
 
   # Predictor generation: exact Cholesky draw when predictor_corr is specified
   use_pcorr <- !is.null(spec$predictor_corr) && is.matrix(spec$predictor_corr)
+  l2_draw_sym <- if (levels_val == 3L) "n_clusters_total" else "n_clusters"
   if (use_pcorr) {
     p_lvls <- vapply(spec$predictors, function(p) as.integer(p$level), integer(1))
-    emit_level_corr_preds <- function(lvl_idx, z_sym, draw_n, expand_cluster) {
+    emit_level_corr_preds <- function(lvl_idx, z_sym, draw_n, expand_idx) {
       k <- length(lvl_idx)
       if (k == 0L) return(character())
       idx_vec <- paste0("c(", paste(sprintf("%dL", lvl_idx), collapse = ", "), ")")
@@ -357,14 +412,14 @@ build_dgp_block <- function(spec) {
           uniform = sprintf("%s + (%s - %s) * stats::pnorm(%s)",
                             fmt_num(p$min), fmt_num(p$max), fmt_num(p$min), z_col)
         )
-        if (isTRUE(expand_cluster)) {
-          out <- c(out, sprintf("  dat$%s <- (%s)[cluster_idx]", p$name, raw_expr))
+        if (!is.null(expand_idx)) {
+          out <- c(out, sprintf("  dat$%s <- (%s)[%s]", p$name, raw_expr, expand_idx))
         } else {
           out <- c(out, sprintf("  dat$%s <- %s", p$name, raw_expr))
         }
         if (identical(p$centering, "grand_mean")) {
           out <- c(out, sprintf("  dat$%s <- dat$%s - mean(dat$%s)", p$name, p$name, p$name))
-        } else if (identical(p$centering, "group_mean") && levels_val == 2L) {
+        } else if (identical(p$centering, "group_mean") && (levels_val %in% c(2L, 3L))) {
           out <- c(out, sprintf("  dat$%s <- dat$%s - stats::ave(dat$%s, dat$%s, FUN = mean)",
                                 p$name, p$name, p$name, cl_name))
         }
@@ -374,14 +429,17 @@ build_dgp_block <- function(spec) {
 
     lines <- c(
       lines,
-      emit_level_corr_preds(which(p_lvls == 1L), "Z_l1", "n", FALSE),
-      if (levels_val == 2L) emit_level_corr_preds(which(p_lvls == 2L), "Z_l2", "n_clusters", TRUE) else character()
+      emit_level_corr_preds(which(p_lvls == 1L), "Z_l1", "n", NULL),
+      if (levels_val %in% c(2L, 3L)) emit_level_corr_preds(which(p_lvls == 2L), "Z_l2", l2_draw_sym, "cluster_idx") else character(),
+      if (levels_val == 3L) emit_level_corr_preds(which(p_lvls == 3L), "Z_l3", "n_superclusters", "supercluster_idx") else character()
     )
   } else {
     for (p in spec$predictors) {
       pname <- p$name
-      is_l2 <- (levels_val == 2L && identical(as.integer(p$level), 2L))
-      draw_n <- if (is_l2) "n_clusters" else "n"
+      plvl <- as.integer(p$level)
+      is_l3 <- (levels_val == 3L && identical(plvl, 3L))
+      is_l2 <- ((levels_val %in% c(2L, 3L)) && identical(plvl, 2L))
+      draw_n <- if (is_l3) "n_superclusters" else if (is_l2) l2_draw_sym else "n"
 
       draw_expr <- switch(
         p$distribution,
@@ -391,7 +449,9 @@ build_dgp_block <- function(spec) {
         uniform = sprintf("stats::runif(%s, min = %s, max = %s)", draw_n, fmt_num(p$min), fmt_num(p$max))
       )
 
-      if (is_l2) {
+      if (is_l3) {
+        lines <- c(lines, sprintf("  dat$%s <- %s[supercluster_idx]", pname, draw_expr))
+      } else if (is_l2) {
         lines <- c(lines, sprintf("  dat$%s <- %s[cluster_idx]", pname, draw_expr))
       } else {
         lines <- c(lines, sprintf("  dat$%s <- %s", pname, draw_expr))
@@ -399,7 +459,7 @@ build_dgp_block <- function(spec) {
 
       if (identical(p$centering, "grand_mean")) {
         lines <- c(lines, sprintf("  dat$%s <- dat$%s - mean(dat$%s)", pname, pname, pname))
-      } else if (identical(p$centering, "group_mean") && levels_val == 2L) {
+      } else if (identical(p$centering, "group_mean") && (levels_val %in% c(2L, 3L))) {
         lines <- c(lines, sprintf("  dat$%s <- dat$%s - stats::ave(dat$%s, dat$%s, FUN = mean)", pname, pname, pname, cl_name))
       }
     }
@@ -418,11 +478,12 @@ build_dgp_block <- function(spec) {
                               deparse1(iname), ct[[1L]], ct[[2L]]))
   }
 
-  # Random effects (2-level only)
-  if (levels_val == 2L) {
+  # Random effects (2-level and 3-level nested)
+  if (levels_val %in% c(2L, 3L)) {
     has_rint <- isTRUE(spec$effects$random$intercept)
     slopes <- spec$effects$random$slopes %||% list()
     q_rand <- as.integer(has_rint) + length(slopes)
+    n_cl_sym <- if (levels_val == 3L) "n_clusters_total" else "n_clusters"
 
     if (q_rand > 0L) {
       l1_var_expr <- if (fam == "gaussian") {
@@ -433,9 +494,31 @@ build_dgp_block <- function(spec) {
         "1.0"
       }
 
-      icc_in_grid <- "icc" %in% names(spec$simulation$parameter_grid %||% list())
+      grid_nms <- names(spec$simulation$parameter_grid %||% list())
+      icc_in_grid <- any(c("icc", "icc_l3") %in% grid_nms)
       if (has_rint) {
-        if (!is.null(spec$effects$random$intercept_sd) && !icc_in_grid) {
+        if (levels_val == 3L) {
+          lines <- c(
+            lines,
+            sprintf("  l1_var <- %s", l1_var_expr),
+            "  denom_var <- 1 - params$icc - params$icc_l3"
+          )
+          if (!is.null(spec$hierarchy$supercluster_intercept_sd) && !icc_in_grid) {
+            lines <- c(lines, "  tau0_l3 <- params$supercluster_intercept_sd")
+          } else {
+            lines <- c(lines, "  tau0_l3 <- if (params$icc_l3 > 0) sqrt(l1_var * params$icc_l3 / denom_var) else 0")
+          }
+          lines <- c(
+            lines,
+            "  v0 <- if (tau0_l3 > 0) stats::rnorm(n_superclusters, mean = 0, sd = tau0_l3) else rep(0, n_superclusters)",
+            "  eta <- eta + v0[supercluster_idx]"
+          )
+          if (!is.null(spec$effects$random$intercept_sd) && !icc_in_grid) {
+            lines <- c(lines, "  tau0 <- params$intercept_sd")
+          } else {
+            lines <- c(lines, "  tau0 <- if (params$icc > 0) sqrt(l1_var * params$icc / denom_var) else 0")
+          }
+        } else if (!is.null(spec$effects$random$intercept_sd) && !icc_in_grid) {
           lines <- c(lines, "  tau0 <- params$intercept_sd")
         } else {
           lines <- c(
@@ -449,7 +532,7 @@ build_dgp_block <- function(spec) {
       if (q_rand == 1L && has_rint) {
         lines <- c(
           lines,
-          "  u0 <- if (tau0 > 0) stats::rnorm(n_clusters, mean = 0, sd = tau0) else rep(0, n_clusters)",
+          sprintf("  u0 <- if (tau0 > 0) stats::rnorm(%s, mean = 0, sd = tau0) else rep(0, %s)", n_cl_sym, n_cl_sym),
           "  eta <- eta + u0[cluster_idx]"
         )
       } else {
@@ -461,15 +544,15 @@ build_dgp_block <- function(spec) {
           lines,
           sprintf("  re_sds <- unname(c(%s))", paste(sd_parts, collapse = ", ")),
           sprintf("  q_rand <- %dL", q_rand),
-          "  U <- matrix(0, nrow = n_clusters, ncol = q_rand)",
+          sprintf("  U <- matrix(0, nrow = %s, ncol = q_rand)", n_cl_sym),
           "  pos_idx <- which(re_sds > 0)",
           "  if (length(pos_idx) == 1L) {",
-          "    U[, pos_idx] <- stats::rnorm(n_clusters, mean = 0, sd = re_sds[pos_idx])",
+          sprintf("    U[, pos_idx] <- stats::rnorm(%s, mean = 0, sd = re_sds[pos_idx])", n_cl_sym),
           "  } else if (length(pos_idx) > 1L) {",
           "    R_sub <- params$corr_matrix[pos_idx, pos_idx, drop = FALSE]",
           "    D_sub <- diag(re_sds[pos_idx], nrow = length(pos_idx))",
           "    Sigma_sub <- D_sub %*% R_sub %*% D_sub",
-          "    U[, pos_idx] <- matrix(stats::rnorm(n_clusters * length(pos_idx)), nrow = n_clusters) %*% chol(Sigma_sub)",
+          sprintf("    U[, pos_idx] <- matrix(stats::rnorm(%s * length(pos_idx)), nrow = %s) %%*%% chol(Sigma_sub)", n_cl_sym, n_cl_sym),
           "  }"
         )
         col_i <- 1L
